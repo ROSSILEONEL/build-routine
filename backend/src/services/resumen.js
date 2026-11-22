@@ -1,0 +1,78 @@
+import { calcularVolumen, estimar1RM } from './fuerza.js';
+
+// Arma el resumen de progreso a partir de las sesiones terminadas (ordenadas de la más vieja a la más nueva).
+// Es una función pura: no toca la base, así se testea fácil y se puede usar con Mongo o con datos en memoria.
+
+const MAX_HISTORIAL = 10;
+const redondear = (valor) => Math.round(valor * 10) / 10;
+const tieneValor = (valor) => valor !== null && valor !== undefined;
+
+// Clave para reconocer "el mismo ejercicio" aunque el usuario haya cambiado de rutina:
+// el código de la ficha del catálogo, o el nombre si no tiene ficha.
+const claveDe = (check) => check.ficha ?? check.nombre.trim().toLowerCase();
+
+// Mayor valor de una lista ignorando los null; null si no hay ninguno.
+function maximo(valores) {
+  const conValor = valores.filter(tieneValor);
+  return conValor.length ? Math.max(...conValor) : null;
+}
+
+export function resumir(sesiones) {
+  const progreso = new Map();
+  let ejerciciosCompletados = 0;
+  let volumenKg = 0;
+
+  const historial = sesiones.map((sesion) => {
+    let volumenSesion = 0;
+    for (const check of sesion.checks) {
+      if (!check.completado) continue;
+      ejerciciosCompletados += 1;
+      if (!tieneValor(check.pesoKg)) continue;
+
+      const reps = check.repsHechas ?? null;
+      const volumen = calcularVolumen(check.pesoKg, reps, check.series);
+      volumenSesion += volumen ?? 0;
+
+      const clave = claveDe(check);
+      if (!progreso.has(clave)) progreso.set(clave, { clave, nombre: check.nombre, serie: [] });
+      progreso.get(clave).serie.push({
+        fecha: sesion.fecha,
+        pesoKg: check.pesoKg,
+        repsHechas: reps,
+        rmEstimado: estimar1RM(check.pesoKg, reps),
+        volumenKg: volumen,
+      });
+    }
+    volumenKg += volumenSesion;
+    return {
+      id: sesion.id,
+      fecha: sesion.fecha,
+      diaNombre: sesion.diaNombre,
+      completados: sesion.checks.filter((c) => c.completado).length,
+      total: sesion.checks.length,
+      volumenKg: redondear(volumenSesion),
+    };
+  });
+
+  return {
+    sesiones: sesiones.length,
+    ejerciciosCompletados,
+    volumenKg: redondear(volumenKg),
+    // Un ejercicio por fila: primer peso, último y máximo del período, 1RM estimado y volumen.
+    // Primero los que más se repitieron.
+    progreso: [...progreso.values()]
+      .map(({ serie, ...ejercicio }) => ({
+        ...ejercicio,
+        registros: serie.length,
+        primero: serie[0].pesoKg,
+        ultimo: serie.at(-1).pesoKg,
+        maximo: maximo(serie.map((punto) => punto.pesoKg)),
+        // El mejor 1RM estimado del período (null si nunca cargó reps entre 1 y 12).
+        rmEstimado: maximo(serie.map((punto) => punto.rmEstimado)),
+        volumenKg: redondear(serie.reduce((total, punto) => total + (punto.volumenKg ?? 0), 0)),
+        serie,
+      }))
+      .sort((a, b) => b.registros - a.registros || a.nombre.localeCompare(b.nombre)),
+    historial: historial.slice(-MAX_HISTORIAL).reverse(),
+  };
+}

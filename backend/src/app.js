@@ -1,14 +1,20 @@
 import express from 'express';
 import { manejarErrores, rutaNoEncontrada } from './middlewares/errores.js';
+import { authRouter } from './routes/auth.js';
 import { ejerciciosRouter } from './routes/ejercicios.js';
+import { perfilRouter } from './routes/perfil.js';
 import { plantillasRouter } from './routes/plantillas.js';
+import { rutinaRouter } from './routes/rutina.js';
+import { seguimientoRouter } from './routes/seguimiento.js';
 
-// Arma la app sin conectarse a nada: recibe los repositorios de datos.
+// Arma la app sin conectarse a nada: recibe los repositorios de datos y el secreto de los tokens.
 // server.js le pasa los de MongoDB; los tests le pasan datos en memoria.
-export function createApp({ plantillas, ejercicios, dbConectada = () => true }) {
+export function createApp({ plantillas, ejercicios, usuarios, rutinas, seguimientos, jwtSecret, dbConectada = () => true }) {
+  if (!jwtSecret) throw new Error('createApp necesita jwtSecret');
+
   const app = express();
 
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_request, response) => {
     const connected = dbConectada();
@@ -18,6 +24,10 @@ export function createApp({ plantillas, ejercicios, dbConectada = () => true }) 
     });
   });
 
+  app.use('/api/auth', authRouter(usuarios, jwtSecret));
+  app.use('/api/perfil', perfilRouter(usuarios, jwtSecret));
+  app.use('/api/rutina', rutinaRouter({ rutinas, plantillas, seguimientos }, jwtSecret));
+  app.use('/api/seguimiento', seguimientoRouter(seguimientos, jwtSecret));
   app.use('/api/plantillas', plantillasRouter(plantillas));
   app.use('/api/ejercicios', ejerciciosRouter(ejercicios));
 

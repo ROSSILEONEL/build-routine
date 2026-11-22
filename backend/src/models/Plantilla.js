@@ -20,7 +20,7 @@ export const SECCIONES = [
 ];
 
 // Calentamiento y enfriamiento no llevan series: solo nombre y duración.
-const tiempoSchema = new mongoose.Schema(
+export const tiempoSchema = new mongoose.Schema(
   {
     nombre: { type: String, required: true, trim: true },
     duracion: { type: String, default: null },

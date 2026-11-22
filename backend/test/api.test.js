@@ -5,7 +5,8 @@ import { createApp } from '../src/app.js';
 import { crearReposEnMemoria } from './helpers/memoriaRepos.js';
 
 const repos = await crearReposEnMemoria();
-const app = createApp(repos);
+const config = { ...repos, jwtSecret: 'secreto-de-test-con-mas-de-32-caracteres' };
+const app = createApp(config);
 
 describe('GET /api/plantillas', () => {
   test('sin filtros devuelve todas las rutinas', async () => {
@@ -90,7 +91,7 @@ describe('errores generales', () => {
 
   test('si el repositorio falla, responde 500 sin mostrar detalles internos', async () => {
     const roto = createApp({
-      ...repos,
+      ...config,
       plantillas: { listar: async () => { throw new Error('se cayó Mongo'); }, buscar: async () => null },
     });
     const original = console.error;
@@ -102,6 +103,6 @@ describe('errores generales', () => {
 
   test('/health informa el estado de la base', async () => {
     await request(app).get('/health').expect(200);
-    await request(createApp({ ...repos, dbConectada: () => false })).get('/health').expect(503);
+    await request(createApp({ ...config, dbConectada: () => false })).get('/health').expect(503);
   });
 });

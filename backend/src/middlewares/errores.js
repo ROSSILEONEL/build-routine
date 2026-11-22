@@ -17,6 +17,13 @@ export function manejarErrores(error, _request, response, _next) {
   if (error instanceof ErrorHttp) {
     return response.status(error.status).json({ error: error.message });
   }
+  // express.json() no pudo leer el cuerpo: es culpa del pedido, no del servidor.
+  if (error.type === 'entity.parse.failed') {
+    return response.status(400).json({ error: 'El cuerpo del pedido no es un JSON válido' });
+  }
+  if (error.type === 'entity.too.large') {
+    return response.status(413).json({ error: 'El pedido es demasiado grande' });
+  }
   console.error(error);
   response.status(500).json({ error: 'Error interno del servidor' });
 }

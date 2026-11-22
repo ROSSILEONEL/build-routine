@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  actualizarEjercicio, iniciarSesion, obtenerMiRutina, obtenerUsuarioActual, registrar, sesion, terminarSesion,
+} from './api.js';
+import ElegirRutina from './components/ElegirRutina.jsx';
 import GruposMusculares from './components/GruposMusculares.jsx';
-
-const USERS_KEY = 'build-routine-users';
-const ACTIVE_USER_KEY = 'build-routine-active-user';
+import Perfil from './components/Perfil.jsx';
+import Progreso from './components/Progreso.jsx';
+import { epley, formatoKg } from './utils/fuerza.js';
 
 const goalLabels = {
   strength: 'Ganar fuerza',
@@ -11,136 +15,42 @@ const goalLabels = {
   wellness: 'Mejorar mi salud',
 };
 
-const planTemplates = {
-  strength: [
-    {
-      name: 'Día A · Fuerza',
-      focus: 'Movimientos principales · descansos largos',
-      exercises: [
-        ['🏋️', 'Sentadilla con barra', '4', '5', '2-3 min'],
-        ['🛋️', 'Press de banca', '4', '5', '2-3 min'],
-        ['🧗', 'Remo con barra', '3', '6-8', '2 min'],
-        ['🧍', 'Press militar', '3', '6', '2 min'],
-      ],
-    },
-    {
-      name: 'Día B · Fuerza',
-      focus: 'Cadena posterior · técnica controlada',
-      exercises: [
-        ['⚡', 'Peso muerto', '4', '4-6', '3 min'],
-        ['🦵', 'Prensa de piernas', '3', '6-8', '2 min'],
-        ['🧲', 'Jalón al pecho', '3', '6-8', '2 min'],
-        ['💪', 'Fondos asistidos', '3', '6-8', '90 seg'],
-      ],
-    },
-  ],
-  muscle: [
-    {
-      name: 'Día A · Tren superior',
-      focus: 'Volumen equilibrado · controlá cada repetición',
-      exercises: [
-        ['🛋️', 'Press de banca', '3', '8-12', '90 seg'],
-        ['🧗', 'Remo con mancuerna', '3', '10-12 por lado', '60-90 seg'],
-        ['🧍', 'Press de hombros', '3', '10-12', '60-90 seg'],
-        ['💪', 'Curl de bíceps', '3', '12-15', '60 seg'],
-      ],
-    },
-    {
-      name: 'Día B · Tren inferior',
-      focus: 'Piernas y glúteos · rango completo',
-      exercises: [
-        ['🏋️', 'Sentadilla', '3', '10-12', '90 seg'],
-        ['🚶', 'Zancadas', '3', '10 por pierna', '60-90 seg'],
-        ['⚡', 'Peso muerto rumano', '3', '10', '90 seg'],
-        ['🦶', 'Elevaciones de talones', '3', '15', '60 seg'],
-      ],
-    },
-  ],
-  lose: [
-    {
-      name: 'Día A · Circuito completo',
-      focus: 'Ritmo constante · descansá lo necesario',
-      exercises: [
-        ['🏋️', 'Sentadilla con mancuerna', '3', '12', '60 seg'],
-        ['🛋️', 'Press inclinado', '3', '12', '60 seg'],
-        ['🧗', 'Remo en polea', '3', '12', '60 seg'],
-        ['🚶', 'Zancadas alternas', '3', '10 por pierna', '60 seg'],
-      ],
-    },
-    {
-      name: 'Día B · Circuito completo',
-      focus: 'Movimientos compuestos · técnica primero',
-      exercises: [
-        ['⚡', 'Peso muerto rumano', '3', '12', '60 seg'],
-        ['🧍', 'Press de hombros', '3', '12', '60 seg'],
-        ['🧲', 'Jalón al pecho', '3', '12', '60 seg'],
-        ['🦶', 'Puente de glúteos', '3', '15', '60 seg'],
-      ],
-    },
-  ],
-  wellness: [
-    {
-      name: 'Día A · Movimiento',
-      focus: 'Empezá cómodo y priorizá una buena postura',
-      exercises: [
-        ['🏋️', 'Sentadilla a banco', '2', '10', '90 seg'],
-        ['🛋️', 'Press de pecho con mancuernas', '2', '10', '90 seg'],
-        ['🧗', 'Remo sentado', '2', '10', '90 seg'],
-        ['🦶', 'Elevaciones de talones', '2', '12', '60 seg'],
-      ],
-    },
-    {
-      name: 'Día B · Movimiento',
-      focus: 'Movilidad y fuerza general',
-      exercises: [
-        ['🚶', 'Step-up bajo', '2', '8 por pierna', '90 seg'],
-        ['⚡', 'Puente de glúteos', '2', '12', '90 seg'],
-        ['🧍', 'Press de hombros sentado', '2', '10', '90 seg'],
-        ['🧲', 'Jalón al pecho', '2', '10', '90 seg'],
-      ],
-    },
-  ],
-};
-
-function createPlan(goal) {
-  return planTemplates[goal].map((routine) => ({
-    ...routine,
-    id: crypto.randomUUID(),
-    exercises: routine.exercises.map(([icon, name, sets, reps, rest]) => ({
-      id: crypto.randomUUID(),
-      icon,
-      name,
-      sets,
-      reps,
-      rest,
-      weight: '',
-      completed: false,
+// Devuelve la rutina con un ejercicio cambiado (sin modificar la original).
+function withExercise(rutina, exerciseId, changes) {
+  return {
+    ...rutina,
+    dias: rutina.dias.map((dia) => ({
+      ...dia,
+      ejercicios: dia.ejercicios.map((ej) => (ej.id === exerciseId ? { ...ej, ...changes } : ej)),
     })),
-  }));
+  };
 }
 
-function loadSavedState() {
-  try {
-    const users = JSON.parse(localStorage.getItem(USERS_KEY) || '{}');
-    const activeUserId = localStorage.getItem(ACTIVE_USER_KEY);
-    return {
-      users: users && typeof users === 'object' && !Array.isArray(users) ? users : {},
-      activeUserId: activeUserId && users?.[activeUserId] ? activeUserId : null,
-    };
-  } catch (error) {
-    console.error('No se pudo leer la información guardada del navegador.', error);
-    return { users: {}, activeUserId: null };
-  }
+// "4 series · 10 reps · 40 seg descanso", salteando lo que no venga en el catálogo.
+function exerciseDetail(ej) {
+  return [
+    ej.series && `${ej.series} series`,
+    ej.repeticiones && `${ej.repeticiones} reps`,
+    ej.descanso && `${ej.descanso} descanso`,
+  ].filter(Boolean).join(' · ');
 }
 
-async function hashPassword(password) {
-  if (!globalThis.crypto?.subtle) {
-    throw new Error('Este navegador no permite proteger la contraseña. Usá una conexión segura o actualizá el navegador.');
-  }
-  const bytes = new TextEncoder().encode(password);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+// Campos que el usuario carga en cada ejercicio: cómo se validan y cómo se convierten.
+const LOG_FIELDS = {
+  pesoKg: {
+    parse: (texto) => Number(texto),
+    valid: (n) => Number.isFinite(n) && n >= 0 && n <= 1000,
+    error: 'El peso tiene que estar entre 0 y 1000 kg.',
+  },
+  repsHechas: {
+    parse: (texto) => Number(texto),
+    valid: (n) => Number.isInteger(n) && n >= 1 && n <= 100,
+    error: 'Las repeticiones tienen que ser un número entero entre 1 y 100.',
+  },
+};
+const draftKey = (exerciseId, field) => `${exerciseId}:${field}`;
+
+const warmupText = (lista) => lista.map((t) => (t.duracion ? `${t.nombre} (${t.duracion})` : t.nombre)).join(', ');
 
 // Secciones de la barra inferior (celular). Cada ícono es un trazo SVG simple.
 const MOBILE_SECTIONS = [
@@ -148,6 +58,7 @@ const MOBILE_SECTIONS = [
   { id: 'mi-rutina', label: 'Mi rutina', icon: 'M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12' },
   { id: 'progreso', label: 'Progreso', icon: 'M4 19h16M6 15l4-4 3 3 5-6' },
   { id: 'grupos', label: 'Grupos', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { id: 'perfil', label: 'Perfil', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0' },
 ];
 
 function BottomNav({ active, onSelect }) {
@@ -169,118 +80,185 @@ function BottomNav({ active, onSelect }) {
 }
 
 function App() {
-  const [savedState] = useState(loadSavedState);
-  const [users, setUsers] = useState(savedState.users);
-  const [activeUserId, setActiveUserId] = useState(savedState.activeUserId);
+  const [user, setUser] = useState(null);
+  // undefined = cargando, null = todavía no eligió, objeto = su rutina
+  const [rutina, setRutina] = useState(undefined);
+  const [rutinaError, setRutinaError] = useState('');
+  const [rutinaIntento, setRutinaIntento] = useState(0);
+  const [editingRoutine, setEditingRoutine] = useState(false);
+  const [fieldDrafts, setFieldDrafts] = useState({});
+  // Al abrir la app, si hay un token guardado lo validamos con el backend antes de mostrar nada.
+  const [checkingSession, setCheckingSession] = useState(() => Boolean(sesion.token()));
   const [authMode, setAuthMode] = useState('login');
   const [authError, setAuthError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedRoutineId, setSelectedRoutineId] = useState('');
+  const [selectedDayId, setSelectedDayId] = useState('');
   const [notice, setNotice] = useState('');
   const [activeSection, setActiveSection] = useState('inicio');
+  const [finishing, setFinishing] = useState(false);
+  const [progressVersion, setProgressVersion] = useState(0);
+  // Guardados que todavía no respondió el servidor: "Terminar sesión" los espera.
+  const pendingSaves = useRef(new Set());
 
-  const user = activeUserId ? users[activeUserId] : null;
-  const selectedRoutine = user?.routines.find((routine) => routine.id === selectedRoutineId)
-    || user?.routines[0];
-  const completedCount = user?.routines.reduce(
-    (total, routine) => total + routine.exercises.filter((exercise) => exercise.completed).length,
-    0,
-  ) || 0;
-  const exerciseCount = user?.routines.reduce((total, routine) => total + routine.exercises.length, 0) || 0;
+  const dias = rutina?.dias ?? [];
+  const selectedDay = dias.find((dia) => dia.id === selectedDayId) || dias[0];
+  const allExercises = dias.flatMap((dia) => dia.ejercicios);
+  const completedCount = allExercises.filter((ej) => ej.completado).length;
 
-  function persistUsers(nextUsers) {
-    try {
-      localStorage.setItem(USERS_KEY, JSON.stringify(nextUsers));
-      setUsers(nextUsers);
-      return true;
-    } catch (error) {
-      console.error('No se pudieron guardar los cambios en el navegador.', error);
-      setNotice('No se pudieron guardar los cambios. Revisá el espacio disponible en el navegador.');
-      return false;
-    }
+  function enterApp(nextUser) {
+    setUser(nextUser);
+    setSelectedDayId('');
+    setNotice('');
+    setAuthError('');
   }
 
-  function beginSession(userId) {
-    try {
-      localStorage.setItem(ACTIVE_USER_KEY, userId);
-      setActiveUserId(userId);
-      setSelectedRoutineId('');
-      setNotice('');
-    } catch (error) {
-      console.error('No se pudo iniciar la sesión en este navegador.', error);
-      setAuthError('No se pudo mantener la sesión en este navegador. Revisá la configuración de almacenamiento.');
-    }
+  function handleLogout() {
+    sesion.borrar();
+    setUser(null);
+    setRutina(undefined);
+    setEditingRoutine(false);
+    setFieldDrafts({});
+    setAuthMode('login');
+    setAuthError('');
+    setNotice('');
   }
+
+  // Si el backend dice 401 en cualquier momento, la sesión venció: volvemos al login.
+  function handleApiError(error, message) {
+    if (error.status === 401) {
+      handleLogout();
+      setAuthError('Tu sesión venció. Volvé a iniciar sesión.');
+      return;
+    }
+    setNotice(`${message}: ${error.message}`);
+  }
+
+  useEffect(() => {
+    if (!sesion.token()) return undefined;
+    const control = new AbortController();
+    obtenerUsuarioActual(control.signal)
+      .then(({ usuario }) => enterApp(usuario))
+      .catch((error) => {
+        if (error.name === 'AbortError') return;
+        // 401 = token vencido o inválido: lo borramos. Si el backend está caído, lo conservamos.
+        if (error.status === 401) sesion.borrar();
+        else setAuthError(error.message);
+      })
+      .finally(() => {
+        if (!control.signal.aborted) setCheckingSession(false);
+      });
+    return () => control.abort();
+  }, []);
+
+  // Cada vez que entra un usuario (o se pide reintentar), traemos su rutina.
+  useEffect(() => {
+    if (!user) return undefined;
+    const control = new AbortController();
+    setRutina(undefined);
+    setRutinaError('');
+    obtenerMiRutina(control.signal)
+      .then(({ rutina: suya }) => setRutina(suya))
+      .catch((error) => {
+        if (error.name === 'AbortError') return;
+        if (error.status === 401) handleApiError(error);
+        else setRutinaError(error.message);
+      });
+    return () => control.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, rutinaIntento]);
 
   async function handleAuthSubmit(event) {
     event.preventDefault();
     setAuthError('');
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get('email')).trim().toLowerCase();
+    const email = String(formData.get('email')).trim();
     const password = String(formData.get('password'));
 
     try {
-      const passwordHash = await hashPassword(password);
-      if (authMode === 'register') {
-        const name = String(formData.get('name')).trim();
-        if (users[email]) {
-          setAuthError('Ya existe una cuenta con ese correo. Iniciá sesión.');
-          return;
-        }
-
-        const newUser = {
-          id: email,
-          name,
+      const { token, usuario } = authMode === 'register'
+        ? await registrar({
+          name: String(formData.get('name')).trim(),
           email,
+          password,
           age: Number(formData.get('age')),
           weight: Number(formData.get('weight')),
           goal: String(formData.get('goal')),
-          passwordHash,
-          routines: createPlan(String(formData.get('goal'))),
-        };
-        const nextUsers = { ...users, [email]: newUser };
-        if (persistUsers(nextUsers)) beginSession(email);
-      } else {
-        const existingUser = users[email];
-        if (!existingUser || existingUser.passwordHash !== passwordHash) {
-          setAuthError('El correo o la contraseña no son correctos.');
-          return;
-        }
-        beginSession(email);
-      }
+        })
+        : await iniciarSesion(email, password);
+      sesion.guardar(token);
+      enterApp(usuario);
     } catch (error) {
-      console.error('No se pudo completar el acceso.', error);
-      setAuthError(error instanceof Error ? error.message : 'No se pudo completar el acceso.');
+      setAuthError(error.message || 'No se pudo completar el acceso.');
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  function updateExercise(exerciseId, changes) {
-    const updatedUser = {
-      ...user,
-      routines: user.routines.map((routine) => ({
-        ...routine,
-        exercises: routine.exercises.map((exercise) => (
-          exercise.id === exerciseId ? { ...exercise, ...changes } : exercise
-        )),
-      })),
-    };
-    persistUsers({ ...users, [activeUserId]: updatedUser });
+  // Actualización optimista: cambiamos la pantalla al toque y, si el servidor falla, volvemos atrás.
+  function updateExercise(exercise, changes) {
+    const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, exercise[key]]));
+    setRutina((actual) => withExercise(actual, exercise.id, changes));
+    setNotice('');
+    const save = actualizarEjercicio(exercise.id, changes).catch((error) => {
+      setRutina((actual) => actual && withExercise(actual, exercise.id, previous));
+      handleApiError(error, 'No se guardó el cambio');
+    });
+    pendingSaves.current.add(save);
+    save.finally(() => pendingSaves.current.delete(save));
   }
 
-  function handleLogout() {
+  async function handleFinish(day) {
+    setFinishing(true);
+    setNotice('');
     try {
-      localStorage.removeItem(ACTIVE_USER_KEY);
-      setActiveUserId(null);
-      setAuthMode('login');
-      setAuthError('');
-      setNotice('');
+      // Si recién escribiste un peso, el campo pierde el foco al tocar el botón y dispara el guardado:
+      // lo esperamos para que la sesión salga con ese peso.
+      await Promise.allSettled([...pendingSaves.current]);
+      const { sesion: terminada, rutina: actualizada } = await terminarSesion(day.id);
+      setRutina(actualizada);
+      setFieldDrafts({});
+      setProgressVersion((v) => v + 1);
+      setNotice(`¡Sesión guardada! ${terminada.completados}/${terminada.total} ejercicios. Los checks quedaron listos para la próxima; el peso queda como referencia.`);
     } catch (error) {
-      console.error('No se pudo cerrar la sesión.', error);
-      setNotice('No se pudo cerrar la sesión. Volvé a intentarlo.');
+      handleApiError(error, 'No se pudo terminar la sesión');
+    } finally {
+      setFinishing(false);
     }
+  }
+
+  // Peso y reps se guardan al salir del campo (o con Enter), no en cada tecla.
+  function commitField(exercise, field) {
+    const key = draftKey(exercise.id, field);
+    const draft = fieldDrafts[key];
+    setFieldDrafts(({ [key]: _descartado, ...resto }) => resto);
+    if (draft === undefined) return;
+    const { parse, valid, error } = LOG_FIELDS[field];
+    const value = draft.trim() === '' ? null : parse(draft);
+    if (value !== null && !valid(value)) {
+      setNotice(error);
+      return;
+    }
+    if (value !== exercise[field]) updateExercise(exercise, { [field]: value });
+  }
+
+  // Valor que muestra un campo: lo que estás escribiendo, o lo guardado.
+  const fieldValue = (exercise, field) => fieldDrafts[draftKey(exercise.id, field)] ?? exercise[field] ?? '';
+  const setDraft = (exercise, field, value) => setFieldDrafts((d) => ({ ...d, [draftKey(exercise.id, field)]: value }));
+
+  function handleRoutineSaved(nueva) {
+    setRutina(nueva);
+    setEditingRoutine(false);
+    setSelectedDayId('');
+    setFieldDrafts({});
+  }
+
+  if (checkingSession) {
+    return (
+      <main className="auth-page">
+        <p className="privacy-note" role="status">Cargando tu cuenta…</p>
+      </main>
+    );
   }
 
   if (!user) {
@@ -365,7 +343,7 @@ function App() {
             </button>
           </form>
           <p className="privacy-note">
-            Acceso de demostración: la cuenta y tus datos quedan guardados solo en este navegador. No uses una contraseña importante.
+            Tu cuenta y tu rutina se guardan en el servidor: entrá desde cualquier dispositivo.
           </p>
         </section>
         <aside className="auth-art">
@@ -393,10 +371,11 @@ function App() {
           <a href="#mi-rutina">Mi rutina</a>
           <a href="#progreso">Progreso</a>
           <a href="#grupos">Grupos</a>
+          <a href="#perfil">Perfil</a>
         </nav>
         <div className="user-menu">
           <span className="user-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
-          <span className="user-name">{user.name}</span>
+          <a className="user-name" href="#perfil">{user.name}</a>
           <button className="logout-button" type="button" onClick={handleLogout}>Salir</button>
         </div>
       </header>
@@ -417,18 +396,18 @@ function App() {
 
         {notice && <p className="storage-notice" role="status">{notice}</p>}
 
-        <section className="summary-grid" id="progreso" aria-label="Resumen de progreso">
+        <section className="summary-grid" aria-label="Resumen de hoy">
           <article className="summary-card">
             <span className="summary-icon" aria-hidden="true">✓</span>
-            <div><strong>{completedCount}<span>/{exerciseCount}</span></strong><p>Ejercicios completados</p></div>
+            <div><strong>{completedCount}<span>/{allExercises.length}</span></strong><p>Ejercicios marcados</p></div>
           </article>
           <article className="summary-card">
             <span className="summary-icon" aria-hidden="true">◷</span>
-            <div><strong>{user.routines.length}</strong><p>Rutinas en tu plan</p></div>
+            <div><strong>{dias.length}</strong><p>Días en tu plan</p></div>
           </article>
           <article className="summary-card">
             <span className="summary-icon" aria-hidden="true">↗</span>
-            <div><strong>{user.weight}<span> kg</span></strong><p>Peso de perfil</p></div>
+            <div><strong>{user.weight}<span> kg</span></strong><p>Peso corporal</p></div>
           </article>
         </section>
 
@@ -438,86 +417,143 @@ function App() {
               <p className="eyebrow">DISEÑADO PARA VOS</p>
               <h2>Tu plan de entrenamiento</h2>
             </div>
-            <span className="plan-badge">PERSONALIZADO</span>
-          </div>
-          <div className="routine-layout">
-            <aside className="routine-list" aria-label="Tus rutinas">
-              {user.routines.map((routine, index) => {
-                const finished = routine.exercises.filter((exercise) => exercise.completed).length;
-                return (
-                  <button
-                    className={`routine-option${selectedRoutine?.id === routine.id ? ' selected' : ''}`}
-                    type="button"
-                    key={routine.id}
-                    onClick={() => setSelectedRoutineId(routine.id)}
-                    aria-pressed={selectedRoutine?.id === routine.id}
-                  >
-                    <span className="routine-number">0{index + 1}</span>
-                    <span className="routine-option-copy">
-                      <strong>{routine.name}</strong>
-                      <small>{finished}/{routine.exercises.length} ejercicios</small>
-                    </span>
-                    <span className="routine-arrow" aria-hidden="true">→</span>
-                  </button>
-                );
-              })}
-              <div className="coach-note">
-                <span aria-hidden="true">✦</span>
-                <p>Escuchá a tu cuerpo. La técnica siempre va primero.</p>
-              </div>
-            </aside>
-            {selectedRoutine && (
-              <div className="workout-panel">
-                <div className="workout-heading">
-                  <div>
-                    <span className="workout-kicker">TU SESIÓN</span>
-                    <h3>{selectedRoutine.name}</h3>
-                    <p>{selectedRoutine.focus}</p>
-                  </div>
-                  <span className="exercise-count">{selectedRoutine.exercises.length} ejercicios</span>
-                </div>
-                <div className="exercise-list">
-                  {selectedRoutine.exercises.map((exercise, index) => (
-                    <article className={`exercise-card${exercise.completed ? ' completed' : ''}`} key={exercise.id}>
-                      <label className="exercise-check" aria-label={`${exercise.completed ? 'Marcar pendiente' : 'Marcar completado'}: ${exercise.name}`}>
-                        <input
-                          type="checkbox"
-                          checked={exercise.completed}
-                          onChange={(event) => updateExercise(exercise.id, { completed: event.target.checked })}
-                        />
-                        <span className="checkmark" aria-hidden="true">✓</span>
-                      </label>
-                      <span className="exercise-icon" aria-hidden="true">{exercise.icon}</span>
-                      <div className="exercise-main">
-                        <span className="exercise-index">EJERCICIO 0{index + 1}</span>
-                        <h4>{exercise.name}</h4>
-                        <p>{exercise.sets} series <span>·</span> {exercise.reps} reps <span>·</span> {exercise.rest} descanso</p>
-                      </div>
-                      <label className="weight-input">
-                        <span>PESO</span>
-                        <span className="weight-field">
-                          <input
-                            type="number"
-                            min="0"
-                            max="1000"
-                            step="0.5"
-                            value={exercise.weight}
-                            onChange={(event) => updateExercise(exercise.id, { weight: event.target.value })}
-                            aria-label={`Peso usado en ${exercise.name}, en kilogramos`}
-                            placeholder="—"
-                          />
-                          <span>kg</span>
-                        </span>
-                      </label>
-                    </article>
-                  ))}
-                </div>
-                <p className="workout-tip"><span aria-hidden="true">ⓘ</span> Marcá cada ejercicio al terminar y anotá el peso que usaste.</p>
-              </div>
+            {rutina && !editingRoutine && (
+              <button className="ghost-button" type="button" onClick={() => setEditingRoutine(true)}>Cambiar rutina</button>
             )}
           </div>
+
+          {rutina === undefined && (
+            rutinaError ? (
+              <div className="storage-notice" role="alert">
+                {rutinaError}{' '}
+                <button className="ghost-button" type="button" onClick={() => setRutinaIntento((n) => n + 1)}>Reintentar</button>
+              </div>
+            ) : <p className="privacy-note" role="status">Cargando tu rutina…</p>
+          )}
+
+          {(rutina === null || editingRoutine) && (
+            <ElegirRutina
+              goal={user.goal}
+              onGuardada={handleRoutineSaved}
+              onCancelar={rutina ? () => setEditingRoutine(false) : undefined}
+            />
+          )}
+
+          {rutina && !editingRoutine && (
+            <div className="routine-layout">
+              <aside className="routine-list" aria-label="Tus días de entrenamiento">
+                {dias.map((dia, index) => {
+                  const finished = dia.ejercicios.filter((ej) => ej.completado).length;
+                  return (
+                    <button
+                      className={`routine-option${selectedDay?.id === dia.id ? ' selected' : ''}`}
+                      type="button"
+                      key={dia.id}
+                      onClick={() => setSelectedDayId(dia.id)}
+                      aria-pressed={selectedDay?.id === dia.id}
+                    >
+                      <span className="routine-number">0{index + 1}</span>
+                      <span className="routine-option-copy">
+                        <strong>{dia.nombre}</strong>
+                        <small>{finished}/{dia.ejercicios.length} ejercicios</small>
+                      </span>
+                      <span className="routine-arrow" aria-hidden="true">→</span>
+                    </button>
+                  );
+                })}
+                <div className="coach-note">
+                  <span aria-hidden="true">✦</span>
+                  <p>Escuchá a tu cuerpo. La técnica siempre va primero.</p>
+                </div>
+              </aside>
+              {selectedDay && (
+                <div className="workout-panel">
+                  <div className="workout-heading">
+                    <div>
+                      <span className="workout-kicker">TU SESIÓN</span>
+                      <h3>{selectedDay.nombre}</h3>
+                      {selectedDay.calentamiento.length > 0 && <p>Calentamiento: {warmupText(selectedDay.calentamiento)}</p>}
+                    </div>
+                    <span className="exercise-count">{selectedDay.ejercicios.length} ejercicios</span>
+                  </div>
+                  <div className="exercise-list">
+                    {selectedDay.ejercicios.map((exercise, index) => (
+                      <article className={`exercise-card${exercise.completado ? ' completed' : ''}`} key={exercise.id}>
+                        <label className="exercise-check" aria-label={`${exercise.completado ? 'Marcar pendiente' : 'Marcar completado'}: ${exercise.nombre}`}>
+                          <input
+                            type="checkbox"
+                            checked={exercise.completado}
+                            onChange={(event) => updateExercise(exercise, { completado: event.target.checked })}
+                          />
+                          <span className="checkmark" aria-hidden="true">✓</span>
+                        </label>
+                        <span className="exercise-icon exercise-order" aria-hidden="true">{index + 1}</span>
+                        <div className="exercise-main">
+                          <span className="exercise-index">EJERCICIO {String(index + 1).padStart(2, '0')}</span>
+                          <h4>{exercise.nombre}</h4>
+                          <p>{exerciseDetail(exercise)}</p>
+                          {epley(exercise.pesoKg, exercise.repsHechas) !== null && (
+                            <p className="exercise-rm">1RM estimado: {formatoKg(epley(exercise.pesoKg, exercise.repsHechas))}</p>
+                          )}
+                        </div>
+                        <div className="exercise-log">
+                          {[
+                            { field: 'pesoKg', label: 'PESO', unit: 'kg', step: '0.5', max: '1000', aria: 'Peso usado en', mode: 'decimal' },
+                            { field: 'repsHechas', label: 'REPS', unit: 'rep', step: '1', max: '100', aria: 'Repeticiones hechas por serie en', mode: 'numeric' },
+                          ].map(({ field, label, unit, step, max, aria, mode }) => (
+                            <label className="weight-input" key={field}>
+                              <span>{label}</span>
+                              <span className="weight-field">
+                                <input
+                                  type="number"
+                                  inputMode={mode}
+                                  min={field === 'repsHechas' ? '1' : '0'}
+                                  max={max}
+                                  step={step}
+                                  value={fieldValue(exercise, field)}
+                                  onChange={(event) => setDraft(exercise, field, event.target.value)}
+                                  onBlur={() => commitField(exercise, field)}
+                                  onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                                  aria-label={`${aria} ${exercise.nombre}`}
+                                  placeholder="—"
+                                />
+                                <span>{unit}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="finish-row">
+                    <button
+                      className="primary-button"
+                      type="button"
+                      onClick={() => handleFinish(selectedDay)}
+                      disabled={finishing || !selectedDay.ejercicios.some((ej) => ej.completado)}
+                    >
+                      {finishing ? 'Guardando…' : 'Terminar sesión'}
+                      <span aria-hidden="true">✓</span>
+                    </button>
+                    <small>Guarda lo que hiciste hoy en tu historial.</small>
+                  </div>
+                  {selectedDay.enfriamiento.length > 0 && (
+                    <p className="workout-tip"><span aria-hidden="true">❄</span> Para cerrar: {warmupText(selectedDay.enfriamiento)}</p>
+                  )}
+                  <p className="workout-tip"><span aria-hidden="true">ⓘ</span> Marcá cada ejercicio y anotá el peso y las reps por serie. Con eso calculamos tu volumen y tu 1RM. Al final, apretá Terminar sesión.</p>
+                </div>
+              )}
+            </div>
+          )}
         </section>
+        {rutina !== undefined && <Progreso version={progressVersion} onError={(error) => error.status === 401 && handleApiError(error)} />}
         <GruposMusculares />
+        <Perfil
+          usuario={user}
+          goalLabels={goalLabels}
+          onActualizado={setUser}
+          onError={(error) => error.status === 401 && handleApiError(error)}
+        />
         <footer className="dashboard-footer">BUILD ROUTINE <span>·</span> PROGRESÁ A TU MANERA</footer>
       </main>
     </div>

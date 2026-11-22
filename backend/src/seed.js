@@ -1,4 +1,4 @@
-import 'dotenv/config';
+ import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { connectDB } from './config/database.js';

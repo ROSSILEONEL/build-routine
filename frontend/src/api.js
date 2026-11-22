@@ -1,33 +1,115 @@
 // Funciones para hablar con el backend. En desarrollo, Vite redirige /api a http://localhost:3000
 // (ver vite.config.js), así el front y el back parecen estar en el mismo lugar.
 
-async function pedir(ruta, signal) {
+const SIN_CONEXION = 'No hay conexión con el servidor. ¿Está corriendo el backend?';
+const TOKEN_KEY = 'build-routine-token';
+
+// El token de la sesión se guarda en el navegador para no pedir login en cada recarga.
+// (localStorage puede fallar en modo privado: por eso los try/catch.)
+export const sesion = {
+  token() {
+    try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+  },
+  guardar(token) {
+    try { localStorage.setItem(TOKEN_KEY, token); } catch { /* la sesión dura hasta recargar */ }
+  },
+  borrar() {
+    try { localStorage.removeItem(TOKEN_KEY); } catch { /* nada que borrar */ }
+  },
+};
+
+async function pedir(ruta, { method = 'GET', body, signal } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const token = sesion.token();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   let respuesta;
   try {
-    respuesta = await fetch(`/api${ruta}`, { signal });
+    respuesta = await fetch(`/api${ruta}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new Error('No hay conexión con el servidor. ¿Está corriendo el backend?');
+    throw new Error(SIN_CONEXION);
   }
+
   const cuerpo = await respuesta.json().catch(() => null);
   if (!respuesta.ok) {
     // Nuestro backend siempre responde { error }. Sin cuerpo JSON, el pedido no llegó a Express
     // (por ejemplo, el proxy de Vite no encontró el servidor).
-    throw new Error(cuerpo?.error ?? 'No hay conexión con el servidor. ¿Está corriendo el backend?');
+    const error = new Error(cuerpo?.error ?? SIN_CONEXION);
+    error.status = cuerpo ? respuesta.status : 0; // 0 = no llegó al backend
+    throw error;
   }
   return cuerpo;
 }
 
+// --- Cuenta ---
+
+// datos: { name, email, password, age, weight, goal } → { token, usuario }
+export function registrar(datos) {
+  return pedir('/auth/registro', { method: 'POST', body: datos });
+}
+
+export function iniciarSesion(email, password) {
+  return pedir('/auth/login', { method: 'POST', body: { email, password } });
+}
+
+// Usa el token guardado → { usuario }. Responde 401 si venció.
+export function obtenerUsuarioActual(signal) {
+  return pedir('/auth/yo', { signal });
+}
+
+// cambios: { name?, age?, weight?, goal? } → { usuario }. El correo y la contraseña no se editan acá.
+export function actualizarPerfil(cambios) {
+  return pedir('/perfil', { method: 'PATCH', body: cambios });
+}
+
+// --- Mi rutina (siempre la del usuario logueado) ---
+
+// → { rutina } (null si todavía no eligió)
+export function obtenerMiRutina(signal) {
+  return pedir('/rutina', { signal });
+}
+
+// codigos: ['hipertrofia-pectoral-avanzado', ...] → { rutina }. Reemplaza la anterior.
+export function guardarMiRutina(codigos) {
+  return pedir('/rutina', { method: 'PUT', body: { plantillas: codigos } });
+}
+
+// cambios: { completado?, pesoKg?, repsHechas? } → { ejercicio }
+export function actualizarEjercicio(id, cambios) {
+  return pedir(`/rutina/ejercicios/${encodeURIComponent(id)}`, { method: 'PATCH', body: cambios });
+}
+
+// Guarda la sesión del día en el historial y desmarca sus checks → { sesion, rutina }
+export function terminarSesion(diaId) {
+  return pedir(`/rutina/dias/${encodeURIComponent(diaId)}/terminar`, { method: 'POST' });
+}
+
+// --- Progreso ---
+
+// dias: 7, 30 o 90 → { dias, sesiones, ejerciciosCompletados, progreso, historial }
+export function obtenerResumen(dias, signal) {
+  return pedir(`/seguimiento/resumen?dias=${dias}`, { signal });
+}
+
+// --- Catálogo ---
+
 // filtros: { nivel, categoria, sexo } (todos opcionales)
 export function obtenerPlantillas(filtros = {}, signal) {
   const query = new URLSearchParams(Object.entries(filtros).filter(([, valor]) => valor)).toString();
-  return pedir(`/plantillas${query ? `?${query}` : ''}`, signal);
+  return pedir(`/plantillas${query ? `?${query}` : ''}`, { signal });
 }
 
 export function obtenerPlantilla(codigo, signal) {
-  return pedir(`/plantillas/${encodeURIComponent(codigo)}`, signal);
+  return pedir(`/plantillas/${encodeURIComponent(codigo)}`, { signal });
 }
 
 export function obtenerEjercicios(signal) {
-  return pedir('/ejercicios', signal);
+  return pedir('/ejercicios', { signal });
 }

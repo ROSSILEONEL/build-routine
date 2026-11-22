@@ -1,11 +1,19 @@
 import mongoose from 'mongoose';
 
+// Una sesión terminada: la "foto" de un día de la rutina en el momento en que el usuario apretó "Terminar sesión".
+// Guardamos nombre, series y reps además del id porque la rutina puede cambiar después:
+// el historial tiene que seguir diciendo lo que realmente se hizo ese día.
+
 const checkSchema = new mongoose.Schema(
   {
-    ejercicioId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    ejercicioId: { type: mongoose.Schema.Types.ObjectId, required: true }, // ejercicio dentro de la rutina
+    ficha: { type: String, default: null }, // código del catálogo: une el mismo ejercicio entre rutinas distintas
+    nombre: { type: String, required: true, trim: true },
     completado: { type: Boolean, default: false },
-    pesoUsadoKg: { type: Number, min: 0 },
-    repsHechas: { type: Number, min: 0 },
+    pesoKg: { type: Number, min: 0, max: 1000, default: null },
+    repsHechas: { type: Number, min: 1, max: 100, default: null },
+    series: { type: Number, default: null },
+    repeticiones: { type: String, default: null },
   },
   { _id: false }
 );
@@ -23,9 +31,12 @@ const seguimientoSchema = new mongoose.Schema(
       required: true,
     },
     diaId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    diaNombre: { type: String, required: true, trim: true },
     fecha: { type: Date, default: Date.now },
-    checks: { type: [checkSchema], default: [] },
-    completado: { type: Boolean, default: false },
+    checks: {
+      type: [checkSchema],
+      validate: [(v) => v.length > 0, 'La sesión necesita al menos un ejercicio'],
+    },
   },
   { timestamps: true }
 );

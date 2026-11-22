@@ -17,16 +17,18 @@ test('User, Routine y Seguimiento aceptan documentos válidos', async () => {
   const routine = new Routine({
     usuario: user._id,
     dias: [{
-      name: 'Día A',
-      exercises: [{ name: 'Sentadilla', sets: '4', reps: '8', rest: '90 seg' }],
+      nombre: 'Día A',
+      plantilla: 'fuerza-total-principiante',
+      ejercicios: [{ orden: 1, nombre: 'Sentadilla', series: 4, repeticiones: '8', descanso: '90 seg' }],
     }],
   });
-  const exerciseId = routine.dias[0].exercises[0]._id;
+  const exerciseId = routine.dias[0].ejercicios[0]._id;
   const seguimiento = new Seguimiento({
     usuario: user._id,
     rutina: routine._id,
     diaId: routine.dias[0]._id,
-    checks: [{ ejercicioId: exerciseId, completado: true, pesoUsadoKg: 40, repsHechas: 8 }],
+    diaNombre: 'Día A',
+    checks: [{ ejercicioId: exerciseId, nombre: 'Sentadilla', completado: true, pesoKg: 40 }],
   });
 
   await Promise.all([user.validate(), routine.validate(), seguimiento.validate()]);
@@ -40,12 +42,13 @@ test('Seguimiento aplica valores por defecto y rechaza peso negativo', async () 
     usuario: new mongoose.Types.ObjectId(),
     rutina: new mongoose.Types.ObjectId(),
     diaId: new mongoose.Types.ObjectId(),
-    checks: [{ ejercicioId: new mongoose.Types.ObjectId(), pesoUsadoKg: -1 }],
+    diaNombre: 'Día A',
+    checks: [{ ejercicioId: new mongoose.Types.ObjectId(), nombre: 'Sentadilla', pesoKg: -1 }],
   });
 
-  assert.equal(seguimiento.completado, false);
+  assert.equal(seguimiento.checks[0].completado, false);
   await assert.rejects(seguimiento.validate(), (error) => {
-    assert.ok(error.errors['checks.0.pesoUsadoKg']);
+    assert.ok(error.errors['checks.0.pesoKg']);
     return true;
   });
 });
