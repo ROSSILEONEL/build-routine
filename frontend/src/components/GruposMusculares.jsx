@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { obtenerEjercicios, obtenerPlantillas } from '../api.js';
+import { FichaEjercicio } from './FichaEjercicio.jsx';
 
 // El catálogo (rutinas y fichas de ejercicios) viene de la API: GET /api/plantillas y /api/ejercicios.
 
@@ -127,37 +128,6 @@ function ResumenNiveles({ porNivel, total }) {
         />
       ) : null))}
     </span>
-  );
-}
-
-// Animación + tips de técnica de un ejercicio.
-function FichaEjercicio({ ficha }) {
-  const [sinVideo, setSinVideo] = useState(!ficha.video);
-  return (
-    <div className="ej-ficha">
-      {sinVideo ? (
-        <div className="ej-video ej-video-vacio">Animación próximamente</div>
-      ) : (
-        <video
-          className="ej-video"
-          src={ficha.video}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="metadata"
-          aria-label={`Animación del ejercicio ${ficha.nombre}`}
-          onError={() => setSinVideo(true)}
-        />
-      )}
-      <div className="ej-tips">
-        <span className="ej-musculo">{ficha.musculo}</span>
-        <ul>
-          {ficha.tips.map((tip) => <li key={tip}>{tip}</li>)}
-        </ul>
-        <p className="ej-error"><strong>Evitá:</strong> {ficha.errorComun}</p>
-      </div>
-    </div>
   );
 }
 

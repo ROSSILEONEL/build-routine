@@ -2527,3 +2527,158 @@ a.user-name:hover {
     grid-template-columns: 44px 34px minmax(0, 1fr);
   }
 }
+
+/* ---------- Técnica del ejercicio dentro de la sesión ----------
+   Botón "Cómo se hace" en cada ejercicio y el pop-up con la ficha (animación + tips). */
+
+.technique-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  margin-top: 6px;
+  padding: 0 9px 0 7px;
+  border: 1px solid #344039;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.technique-button svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.technique-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.technique-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ficha-modal {
+  /* La ficha usa los colores de nivel del catálogo; acá van los de la app. */
+  --nivel: var(--accent);
+  --nivel-line: var(--line);
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  color-scheme: dark;
+  scrollbar-color: #3a4740 transparent;
+  overflow: auto;
+}
+
+.ficha-modal::backdrop {
+  background: rgb(5 8 7 / 72%);
+  backdrop-filter: blur(3px);
+}
+
+.ficha-modal[open] {
+  animation: panel-in 200ms ease;
+}
+
+.ficha-modal-cuerpo {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.ficha-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ficha-modal-head h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+
+.ficha-modal-cerrar {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-raised);
+  color: var(--soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ficha-modal-cerrar:hover {
+  color: var(--accent);
+}
+
+.ficha-modal-cerrar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ficha-modal .ej-ficha {
+  padding: 0;
+}
+
+.ficha-modal .ej-tips ul,
+.ficha-modal .ej-error {
+  font-size: 12px;
+}
+
+.ficha-modal .ej-musculo {
+  font-size: 11px;
+}
+
+.ficha-modal-estado {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .technique-button {
+    min-height: 44px;
+    padding: 0 14px 0 12px;
+    font-size: 13px;
+  }
+
+  .technique-button svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .ficha-modal-cerrar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ficha-modal .ej-tips ul,
+  .ficha-modal .ej-error {
+    font-size: 14px;
+  }
+
+  .ficha-modal .ej-musculo {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ficha-modal[open] {
+    animation: none;
+  }
+}

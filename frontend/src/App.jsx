@@ -3,6 +3,7 @@ import {
   actualizarEjercicio, iniciarSesion, obtenerMiRutina, obtenerUsuarioActual, registrar, sesion, terminarSesion,
 } from './api.js';
 import ElegirRutina from './components/ElegirRutina.jsx';
+import { FichaModal } from './components/FichaEjercicio.jsx';
 import GruposMusculares from './components/GruposMusculares.jsx';
 import Perfil from './components/Perfil.jsx';
 import Progreso from './components/Progreso.jsx';
@@ -104,6 +105,8 @@ function App() {
   const [fieldDrafts, setFieldDrafts] = useState({});
   // Series extra que el usuario sumó con "+ Serie" y todavía no cargó: { [ejercicioId]: filas }
   const [requestedRows, setRequestedRows] = useState({});
+  // Ejercicio cuya técnica se está mostrando en el pop-up: { codigo, nombre } o null.
+  const [technique, setTechnique] = useState(null);
   // Al abrir la app, si hay un token guardado lo validamos con el backend antes de mostrar nada.
   const [checkingSession, setCheckingSession] = useState(() => Boolean(sesion.token()));
   const [authMode, setAuthMode] = useState('login');
@@ -536,6 +539,18 @@ function App() {
                             <span className="exercise-index">EJERCICIO {String(index + 1).padStart(2, '0')}</span>
                             <h4>{exercise.nombre}</h4>
                             <p>{exerciseDetail(exercise)}</p>
+                            {exercise.ejercicioId && (
+                              <button
+                                className="technique-button"
+                                type="button"
+                                onClick={() => setTechnique({ codigo: exercise.ejercicioId, nombre: exercise.nombre })}
+                                aria-label={`Cómo se hace ${exercise.nombre}`}
+                                aria-haspopup="dialog"
+                              >
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
+                                Cómo se hace
+                              </button>
+                            )}
                             {(resumen?.rmEstimado || resumen?.volumenKg) && (
                               <p className="exercise-rm">
                                 {[
@@ -614,6 +629,14 @@ function App() {
             </div>
           )}
         </section>
+        {technique && (
+          <FichaModal
+            key={technique.codigo}
+            codigo={technique.codigo}
+            nombre={technique.nombre}
+            onClose={() => setTechnique(null)}
+          />
+        )}
         {rutina !== undefined && <Progreso version={progressVersion} onError={(error) => error.status === 401 && handleApiError(error)} />}
         <GruposMusculares />
         <Perfil

@@ -113,3 +113,8 @@ export function obtenerPlantilla(codigo, signal) {
 export function obtenerEjercicios(signal) {
   return pedir('/ejercicios', { signal });
 }
+
+// Una ficha (tips, error común y animación) por su código, p. ej. "sentadilla-barra".
+export function obtenerEjercicio(codigo, signal) {
+  return pedir(`/ejercicios/${encodeURIComponent(codigo)}`, { signal });
+}
