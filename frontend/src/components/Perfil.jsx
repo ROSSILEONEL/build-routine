@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { actualizarPerfil } from '../api.js';
+import { actualizarPerfil, cambiarPassword } from '../api.js';
 import { MAX_REPS_1RM, ZONAS_CARGA, aDiscos, brzycki, epley, formatoKg } from '../utils/fuerza.js';
 
 const CAMPOS = ['name', 'age', 'weight', 'goal'];
@@ -67,6 +67,77 @@ function FormularioPerfil({ usuario, goalLabels, onActualizado, onError }) {
       {estado.tipo === 'ok' && <p className="form-success" role="status">Perfil actualizado ✓</p>}
       <button className="primary-button" type="submit" disabled={cambiados.length === 0 || estado.tipo === 'guardando'}>
         {estado.tipo === 'guardando' ? 'Guardando…' : 'Guardar cambios'}
+        <span aria-hidden="true">→</span>
+      </button>
+    </form>
+  );
+}
+
+// Cambiar la contraseña: pide la actual y la nueva dos veces (para no quedar afuera por un error de tipeo).
+function FormularioPassword({ onError }) {
+  const [valores, setValores] = useState({ actual: '', nueva: '', repetida: '' });
+  const [estado, setEstado] = useState({ tipo: 'idle' });
+
+  const cambiar = (campo) => (event) => {
+    setValores((actual) => ({ ...actual, [campo]: event.target.value }));
+    setEstado({ tipo: 'idle' });
+  };
+
+  const noCoinciden = valores.repetida !== '' && valores.nueva !== valores.repetida;
+  const completo = valores.actual && valores.nueva.length >= 8 && valores.nueva === valores.repetida;
+
+  async function guardar(event) {
+    event.preventDefault();
+    setEstado({ tipo: 'guardando' });
+    try {
+      await cambiarPassword(valores.actual, valores.nueva);
+      setValores({ actual: '', nueva: '', repetida: '' });
+      setEstado({ tipo: 'ok' });
+    } catch (error) {
+      setEstado({ tipo: 'error', mensaje: error.message });
+      onError?.(error);
+    }
+  }
+
+  return (
+    <form className="auth-form profile-form" onSubmit={guardar}>
+      <span className="workout-kicker">CONTRASEÑA</span>
+      <label>
+        Contraseña actual
+        <input type="password" value={valores.actual} onChange={cambiar('actual')} required autoComplete="current-password" />
+      </label>
+      <div className="form-row">
+        <label>
+          Nueva
+          <input
+            type="password"
+            value={valores.nueva}
+            onChange={cambiar('nueva')}
+            required
+            minLength="8"
+            maxLength="72"
+            autoComplete="new-password"
+            placeholder="Mínimo 8 caracteres"
+          />
+        </label>
+        <label>
+          Repetila
+          <input
+            type="password"
+            value={valores.repetida}
+            onChange={cambiar('repetida')}
+            required
+            autoComplete="new-password"
+            aria-invalid={noCoinciden}
+            aria-describedby={noCoinciden ? 'password-no-coincide' : undefined}
+          />
+        </label>
+      </div>
+      {noCoinciden && <p className="form-error" id="password-no-coincide">Las dos contraseñas nuevas no coinciden.</p>}
+      {estado.tipo === 'error' && <p className="form-error" role="alert">{estado.mensaje}</p>}
+      {estado.tipo === 'ok' && <p className="form-success" role="status">Contraseña cambiada ✓</p>}
+      <button className="primary-button" type="submit" disabled={!completo || estado.tipo === 'guardando'}>
+        {estado.tipo === 'guardando' ? 'Cambiando…' : 'Cambiar contraseña'}
         <span aria-hidden="true">→</span>
       </button>
     </form>
@@ -153,7 +224,10 @@ function Perfil({ usuario, goalLabels, onActualizado, onError }) {
       </div>
       <div className="profile-columns">
         {/* key: si cambia el usuario (otro login), el formulario arranca de cero con sus datos. */}
-        <FormularioPerfil key={usuario.id} usuario={usuario} goalLabels={goalLabels} onActualizado={onActualizado} onError={onError} />
+        <div className="profile-stack">
+          <FormularioPerfil key={usuario.id} usuario={usuario} goalLabels={goalLabels} onActualizado={onActualizado} onError={onError} />
+          <FormularioPassword key={`password-${usuario.id}`} onError={onError} />
+        </div>
         <Calculadora1RM pesoCorporal={usuario.weight} />
       </div>
     </section>

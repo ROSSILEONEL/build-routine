@@ -3070,3 +3070,10 @@ a.user-name:hover {
     white-space: nowrap;
   }
 }
+
+/* Perfil: datos y contraseña apilados en la primera columna. */
+.profile-stack {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}

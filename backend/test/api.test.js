@@ -106,3 +106,31 @@ describe('errores generales', () => {
     await request(createApp({ ...config, dbConectada: () => false })).get('/health').expect(503);
   });
 });
+
+describe('frontend compilado (frontendDir)', async () => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+
+  test('sirve la página y sus archivos, sin tapar los 404 de la API', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'build-routine-front-'));
+    try {
+      await writeFile(path.join(dir, 'index.html'), '<!doctype html><title>Build Routine</title>');
+      await writeFile(path.join(dir, 'app.js'), 'console.log(1)');
+      const conFront = createApp({ ...config, frontendDir: dir });
+
+      assert.match((await request(conFront).get('/').expect(200)).text, /Build Routine/);
+      assert.match((await request(conFront).get('/app.js').expect(200)).text, /console/);
+      assert.match((await request(conFront).get('/cualquier/pagina').expect(200)).text, /Build Routine/);
+      const api = await request(conFront).get('/api/no-existe').expect(404);
+      assert.ok(api.body.error);
+      await request(conFront).get('/api/plantillas').expect(200);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('sin frontendDir, una página que no es de la API da 404', async () => {
+    await request(app).get('/').expect(404);
+  });
+});

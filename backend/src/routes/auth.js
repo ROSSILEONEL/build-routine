@@ -4,7 +4,7 @@ import { ErrorHttp } from '../middlewares/errores.js';
 import { firmarToken, requiereAuth } from '../middlewares/auth.js';
 import { validarEmail, validarPasswordNueva, validarPerfil } from '../validaciones/usuario.js';
 
-const RONDAS_BCRYPT = 10;
+export const RONDAS_BCRYPT = 10;
 
 // Si el correo no existe igual comparamos contra un hash, así la respuesta tarda lo mismo
 // y nadie puede averiguar qué correos están registrados midiendo el tiempo.

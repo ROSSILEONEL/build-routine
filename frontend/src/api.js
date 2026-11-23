@@ -69,6 +69,11 @@ export function actualizarPerfil(cambios) {
   return pedir('/perfil', { method: 'PATCH', body: cambios });
 }
 
+// Cambia la contraseña: pide la actual. 400 si la actual no coincide o la nueva no sirve.
+export function cambiarPassword(actual, nueva) {
+  return pedir('/perfil/password', { method: 'POST', body: { actual, nueva } });
+}
+
 // --- Mi rutina (siempre la del usuario logueado) ---
 
 // → { rutina } (null si todavía no eligió)

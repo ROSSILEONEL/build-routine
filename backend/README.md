@@ -53,6 +53,7 @@ subdocumentos permiten guardar checks mediante `diaId` y `ejercicioId`.
 | GET | `/api/auth/yo` | Requiere `Authorization: Bearer <token>`. Devuelve `{ usuario }`; 401 si el token falta, es falso o venció (dura 7 días). |
 | GET | `/api/perfil` | Con token. Devuelve `{ usuario }`. |
 | PATCH | `/api/perfil` | Con token. Cuerpo: cualquiera de `name`, `age`, `weight`, `goal` (solo cambia los que mandes). El correo y la contraseña no se editan acá. |
+| POST | `/api/perfil/password` | Con token. Cuerpo: `actual`, `nueva` (8 a 72 caracteres, distinta de la actual). 204 si la cambió; 400 si la actual no coincide (no cierra la sesión). Si alguien se la olvidó: `npm run reset-password -- correo@ejemplo.com`. |
 | GET | `/api/rutina` | Con token. La rutina del usuario logueado: `{ rutina }`, o `{ rutina: null }` si todavía no eligió. |
 | PUT | `/api/rutina` | Con token. Cuerpo: `{ "plantillas": ["codigo", ...] }` (1 a 7). Copia esas plantillas como días, en orden, y reemplaza la rutina anterior. 400 si algún código no existe o pasa de 7 días. |
 | PATCH | `/api/rutina/ejercicios/:id` | Con token. Cuerpo: `completado` (true/false) y/o `seriesHechas`: la lista completa de series, `[{ "pesoKg": 60, "reps": 10 }, ...]` (hasta 20; peso 0-1000, reps entero 1-100, cualquiera puede ser `null`). Las series vacías del final se descartan. Devuelve `{ ejercicio }`; 404 si no es de tu rutina. |

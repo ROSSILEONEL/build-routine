@@ -58,3 +58,29 @@ test('PATCH /api/perfil valida los datos', async () => {
 test('PATCH /api/perfil exige sesión', async () => {
   await request(app).patch('/api/perfil').send({ weight: 70 }).expect(401);
 });
+
+const cambiarPassword = (body, t = token) => request(app).post('/api/perfil/password').set('Authorization', `Bearer ${t}`).send(body);
+const login = (password) => request(app).post('/api/auth/login').send({ email: 'ana@correo.com', password });
+
+test('POST /api/perfil/password cambia la contraseña con la actual correcta', async () => {
+  await cambiarPassword({ actual: 'clave-segura-1', nueva: 'otra-clave-segura' }).expect(204);
+  await login('clave-segura-1').expect(401);
+  await login('otra-clave-segura').expect(200);
+  // La sesión abierta sigue funcionando.
+  await request(app).get('/api/perfil').set('Authorization', `Bearer ${token}`).expect(200);
+});
+
+test('POST /api/perfil/password rechaza la actual incorrecta sin cerrar la sesión', async () => {
+  const res = await cambiarPassword({ actual: 'no-es-esta', nueva: 'otra-clave-segura' }).expect(400);
+  assert.match(res.body.error, /actual no es correcta/);
+  await login('clave-segura-1').expect(200);
+});
+
+test('POST /api/perfil/password valida los datos y exige sesión', async () => {
+  await cambiarPassword({ nueva: 'otra-clave-segura' }).expect(400);
+  await cambiarPassword({ actual: 'clave-segura-1', nueva: 'corta' }).expect(400);
+  await cambiarPassword({ actual: 'clave-segura-1', nueva: 'x'.repeat(73) }).expect(400);
+  await cambiarPassword({ actual: 'clave-segura-1', nueva: 'clave-segura-1' }).expect(400);
+  await request(app).post('/api/perfil/password').send({ actual: 'clave-segura-1', nueva: 'otra-clave-segura' }).expect(401);
+  await login('clave-segura-1').expect(200);
+});

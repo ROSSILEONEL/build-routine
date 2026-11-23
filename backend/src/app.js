@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import { manejarErrores, rutaNoEncontrada } from './middlewares/errores.js';
 import { authRouter } from './routes/auth.js';
@@ -9,7 +10,11 @@ import { seguimientoRouter } from './routes/seguimiento.js';
 
 // Arma la app sin conectarse a nada: recibe los repositorios de datos y el secreto de los tokens.
 // server.js le pasa los de MongoDB; los tests le pasan datos en memoria.
-export function createApp({ plantillas, ejercicios, usuarios, rutinas, seguimientos, jwtSecret, dbConectada = () => true }) {
+// frontendDir (opcional): carpeta con el frontend ya compilado (frontend/dist). Si viene, la app también
+// sirve la página, así alcanza con un solo proceso para usarla (npm start en la raíz del proyecto).
+export function createApp({
+  plantillas, ejercicios, usuarios, rutinas, seguimientos, jwtSecret, dbConectada = () => true, frontendDir = null,
+}) {
   if (!jwtSecret) throw new Error('createApp necesita jwtSecret');
 
   const app = express();
@@ -30,6 +35,15 @@ export function createApp({ plantillas, ejercicios, usuarios, rutinas, seguimien
   app.use('/api/seguimiento', seguimientoRouter(seguimientos, jwtSecret));
   app.use('/api/plantillas', plantillasRouter(plantillas));
   app.use('/api/ejercicios', ejerciciosRouter(ejercicios));
+
+  if (frontendDir) {
+    app.use(express.static(frontendDir));
+    // Cualquier otra página que no sea de la API devuelve la app (la navegación es con #, pero por las dudas).
+    app.use((request, response, next) => {
+      if (request.method !== 'GET' || request.path.startsWith('/api/')) return next();
+      response.sendFile(path.join(frontendDir, 'index.html'));
+    });
+  }
 
   app.use(rutaNoEncontrada);
   app.use(manejarErrores);

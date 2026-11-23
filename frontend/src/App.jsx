@@ -81,6 +81,18 @@ const MOBILE_SECTIONS = [
   { id: 'perfil', label: 'Perfil', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0' },
 ];
 
+// La sección que se está viendo: la última cuyo título ya pasó el 40% de alto de la pantalla.
+// "inicio" es todo el <main> (siempre visible), así que es el valor por defecto, arriba de todo.
+function visibleSection() {
+  const corte = window.innerHeight * 0.4;
+  let actual = 'inicio';
+  for (const { id } of MOBILE_SECTIONS.slice(1)) {
+    const seccion = document.getElementById(id);
+    if (seccion && seccion.getBoundingClientRect().top <= corte) actual = id;
+  }
+  return actual;
+}
+
 function BottomNav({ active, onSelect }) {
   return (
     <nav className="bottom-nav" aria-label="Navegación principal">
@@ -179,6 +191,22 @@ function App() {
       });
     return () => control.abort();
   }, []);
+
+  // La barra inferior sigue el scroll (antes solo cambiaba al tocarla, y al entrar por #mi-rutina marcaba Inicio).
+  // Medir son 4 getBoundingClientRect: barato, así que se mide en cada scroll; si la sección no cambia,
+  // React no vuelve a renderizar.
+  useEffect(() => {
+    if (!user) return undefined;
+    const medir = () => setActiveSection(visibleSection());
+    medir();
+    window.addEventListener('scroll', medir, { passive: true });
+    window.addEventListener('resize', medir);
+    return () => {
+      window.removeEventListener('scroll', medir);
+      window.removeEventListener('resize', medir);
+    };
+    // Se vuelve a medir cuando aparece la rutina (y con ella Progreso), que cambia dónde cae cada sección.
+  }, [user, rutina !== undefined]);
 
   // Cada vez que entra un usuario (o se pide reintentar), traemos su rutina.
   useEffect(() => {

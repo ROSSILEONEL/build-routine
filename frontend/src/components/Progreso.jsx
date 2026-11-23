@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { obtenerResumen } from '../api.js';
-import { formatoKg } from '../utils/fuerza.js';
+import { MAX_REPS_1RM, formatoKg } from '../utils/fuerza.js';
 
 const PERIODOS = [
   { dias: 7, label: '7 días' },
@@ -32,6 +32,14 @@ function Sparkline({ serie }) {
       <circle cx={ultimoX} cy={ultimoY} r="3" />
     </svg>
   );
+}
+
+// Qué decir del 1RM de un ejercicio. Si hay volumen pero no 1RM, las reps están cargadas
+// pero todas las series pasan de MAX_REPS_1RM: no es que falten datos.
+function textoFuerza(ejercicio) {
+  if (ejercicio.rmEstimado !== null) return `1RM est. ${formatoKg(ejercicio.rmEstimado)}`;
+  if (ejercicio.volumenKg > 0) return `Sin 1RM: con más de ${MAX_REPS_1RM} reps no se estima`;
+  return 'Cargá las reps para estimar tu 1RM';
 }
 
 function Diferencia({ primero, ultimo }) {
@@ -138,7 +146,7 @@ function Progreso({ version, onError }) {
                             {ejercicio.registros} {ejercicio.registros === 1 ? 'registro' : 'registros'} · máx. {formatoKg(ejercicio.maximo)}
                           </small>
                           <small className="progress-strength">
-                            {ejercicio.rmEstimado !== null ? `1RM est. ${formatoKg(ejercicio.rmEstimado)}` : 'Cargá las reps para estimar tu 1RM'}
+                            {textoFuerza(ejercicio)}
                             {ejercicio.volumenKg > 0 && ` · vol. ${formatoVolumen(ejercicio.volumenKg)}`}
                           </small>
                         </div>
