@@ -2682,3 +2682,180 @@ a.user-name:hover {
     animation: none;
   }
 }
+
+/* ---------- Temporizador de descanso ----------
+   Flota abajo: en compu en la esquina, en celular a todo el ancho arriba de la barra de navegación. */
+
+.exercise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.technique-button svg path[fill='none'] {
+  fill: none;
+}
+
+.rest-timer {
+  position: fixed;
+  z-index: 20;
+  right: 20px;
+  bottom: 20px;
+  width: min(360px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid #3a4a30;
+  border-radius: 14px;
+  background: rgb(21 27 25 / 96%);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
+  backdrop-filter: blur(14px);
+  animation: panel-in 200ms ease;
+}
+
+.rest-timer.done {
+  border-color: var(--accent);
+}
+
+.rest-timer-bar {
+  height: 3px;
+  background: #222b27;
+}
+
+.rest-timer-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 250ms linear;
+}
+
+.rest-timer-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px 14px;
+}
+
+.rest-timer-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rest-timer-kicker {
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.rest-timer-copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rest-timer-copy small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.rest-timer-clock {
+  color: var(--text);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.rest-timer.done .rest-timer-clock {
+  color: var(--accent);
+}
+
+.rest-timer-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.rest-timer-actions button {
+  flex: 1;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-raised);
+  color: var(--soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rest-timer-actions button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.rest-timer-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rest-timer-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rest-timer-actions .rest-timer-skip {
+  border-color: transparent;
+  background: var(--accent);
+  color: #1a2413;
+}
+
+.rest-timer-actions .rest-timer-skip:hover:not(:disabled) {
+  border-color: transparent;
+  color: #1a2413;
+  filter: brightness(1.05);
+}
+
+@media (max-width: 760px) {
+  .rest-timer {
+    right: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+  }
+
+  .rest-timer-kicker {
+    font-size: 11px;
+  }
+
+  .rest-timer-copy strong {
+    font-size: 14px;
+  }
+
+  .rest-timer-copy small {
+    font-size: 12px;
+  }
+
+  .rest-timer-clock {
+    font-size: 34px;
+  }
+
+  .rest-timer-actions button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-timer {
+    animation: none;
+  }
+
+  .rest-timer-bar span {
+    transition: none;
+  }
+}

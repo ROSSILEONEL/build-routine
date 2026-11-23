@@ -4,6 +4,8 @@ import {
 } from './api.js';
 import ElegirRutina from './components/ElegirRutina.jsx';
 import { FichaModal } from './components/FichaEjercicio.jsx';
+import TemporizadorDescanso, { prepararSonido } from './components/TemporizadorDescanso.jsx';
+import { parseDescanso } from './utils/descanso.js';
 import GruposMusculares from './components/GruposMusculares.jsx';
 import Perfil from './components/Perfil.jsx';
 import Progreso from './components/Progreso.jsx';
@@ -50,6 +52,7 @@ const LOG_FIELDS = {
   },
 };
 const MAX_SERIES = 20;
+const DEFAULT_REST_SECONDS = 60;
 const draftKey = (exerciseId, index, field) => `${exerciseId}:${index}:${field}`;
 const SERIE_VACIA = { pesoKg: null, reps: null };
 
@@ -107,6 +110,8 @@ function App() {
   const [requestedRows, setRequestedRows] = useState({});
   // Ejercicio cuya técnica se está mostrando en el pop-up: { codigo, nombre } o null.
   const [technique, setTechnique] = useState(null);
+  // Descanso en curso: { id, terminaEn, total, ejercicio, serie, series } o null.
+  const [rest, setRest] = useState(null);
   // Al abrir la app, si hay un token guardado lo validamos con el backend antes de mostrar nada.
   const [checkingSession, setCheckingSession] = useState(() => Boolean(sesion.token()));
   const [authMode, setAuthMode] = useState('login');
@@ -139,6 +144,7 @@ function App() {
     setEditingRoutine(false);
     setFieldDrafts({});
     setRequestedRows({});
+    setRest(null);
     setAuthMode('login');
     setAuthError('');
     setNotice('');
@@ -240,6 +246,7 @@ function App() {
       setRutina(actualizada);
       setFieldDrafts({});
       setRequestedRows({});
+      setRest(null);
       setProgressVersion((v) => v + 1);
       setNotice(`¡Sesión guardada! ${terminada.completados}/${terminada.total} ejercicios. Los checks quedaron listos para la próxima; tus series quedan como referencia.`);
     } catch (error) {
@@ -266,6 +273,9 @@ function App() {
     const filas = seriesRows(exercise, requestedRows[exercise.id]);
     const series = Array.from({ length: filas }, (_, i) => ({ ...SERIE_VACIA, ...exercise.seriesHechas?.[i] }));
     if (series[index][field] === value) return;
+    // Cargar las reps de una serie que todavía no tenía = la serie se terminó: arranca el descanso.
+    // Corregir reps ya cargadas no lo reinicia.
+    const serieTerminada = field === 'reps' && value !== null && series[index].reps === null;
     series[index] = { ...series[index], [field]: value };
     // La próxima serie suele arrancar con el último peso usado: lo copiamos a las series siguientes
     // que todavía no se hicieron (sin reps). Así en una pirámide cada cambio de peso se arrastra hacia abajo.
@@ -276,7 +286,36 @@ function App() {
       }
     }
     updateExercise(exercise, { seriesHechas: trimSeries(series) });
+    // Sin descanso en el plan (cardio, planchas) no arranca solo; se puede iniciar con el botón.
+    if (serieTerminada && parseDescanso(exercise.descanso)) startRest(exercise, index + 1, filas);
   }
+
+  // Arranca (o reinicia) el temporizador con el descanso del ejercicio; 60 s si el plan no dice cuánto.
+  function startRest(exercise, serie, series) {
+    prepararSonido();
+    const total = parseDescanso(exercise.descanso) ?? DEFAULT_REST_SECONDS;
+    setRest({
+      id: `${exercise.id}:${serie}:${Date.now()}`,
+      terminaEn: Date.now() + total * 1000,
+      total,
+      ejercicio: exercise.nombre,
+      serie,
+      series,
+    });
+  }
+
+  // ±15 s al descanso en curso, sin bajar de 5 s para no terminarlo de golpe.
+  function adjustRest(segundos) {
+    setRest((actual) => {
+      if (!actual) return actual;
+      const terminaEn = Math.max(Date.now() + 5000, actual.terminaEn + segundos * 1000);
+      const restante = (terminaEn - Date.now()) / 1000;
+      return { ...actual, terminaEn, total: Math.max(actual.total, Math.ceil(restante)) };
+    });
+  }
+
+  // Cuántas series del ejercicio ya tienen reps: el botón de descanso manual arranca "después de esa".
+  const doneSeries = (exercise) => (exercise.seriesHechas ?? []).filter((s) => s.reps !== null).length;
 
   // Valor que muestra un campo: lo que estás escribiendo, o lo guardado.
   const fieldValue = (exercise, index, field) => (
@@ -294,6 +333,7 @@ function App() {
     setSelectedDayId('');
     setFieldDrafts({});
     setRequestedRows({});
+    setRest(null);
   }
 
   if (checkingSession) {
@@ -539,18 +579,31 @@ function App() {
                             <span className="exercise-index">EJERCICIO {String(index + 1).padStart(2, '0')}</span>
                             <h4>{exercise.nombre}</h4>
                             <p>{exerciseDetail(exercise)}</p>
-                            {exercise.ejercicioId && (
+                            <div className="exercise-actions">
+                              {exercise.ejercicioId && (
+                                <button
+                                  className="technique-button"
+                                  type="button"
+                                  onClick={() => setTechnique({ codigo: exercise.ejercicioId, nombre: exercise.nombre })}
+                                  aria-label={`Cómo se hace ${exercise.nombre}`}
+                                  aria-haspopup="dialog"
+                                >
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
+                                  Cómo se hace
+                                </button>
+                              )}
                               <button
                                 className="technique-button"
                                 type="button"
-                                onClick={() => setTechnique({ codigo: exercise.ejercicioId, nombre: exercise.nombre })}
-                                aria-label={`Cómo se hace ${exercise.nombre}`}
-                                aria-haspopup="dialog"
+                                onClick={() => startRest(exercise, Math.max(1, doneSeries(exercise)), filas)}
+                                aria-label={`Iniciar descanso de ${exercise.nombre}`}
                               >
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
-                                Cómo se hace
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                  <path d="M12 7v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 2h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                                </svg>
+                                Descanso
                               </button>
-                            )}
+                            </div>
                             {(resumen?.rmEstimado || resumen?.volumenKg) && (
                               <p className="exercise-rm">
                                 {[
@@ -629,6 +682,7 @@ function App() {
             </div>
           )}
         </section>
+        <TemporizadorDescanso descanso={rest} onAjustar={adjustRest} onCerrar={() => setRest(null)} />
         {technique && (
           <FichaModal
             key={technique.codigo}
