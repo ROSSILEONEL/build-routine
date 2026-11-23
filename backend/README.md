@@ -23,16 +23,19 @@ puedes iniciarlo desde PowerShell como administrador con `Start-Service MongoDB`
 y comprobarlo con `Get-Service MongoDB`.
 
 La rutina de cada usuario (`Routine`, una por usuario) es una copia de las plantillas que eligió,
-así los cambios del catálogo no le modifican la rutina. Cada ejercicio guarda si está completado y el peso usado.
+así los cambios del catálogo no le modifican la rutina. Cada ejercicio guarda si está completado y, en `seriesHechas`,
+el peso y las reps de cada serie (pueden ser más o menos series que las del plan).
 Las rutas de rutina toman el usuario del token, nunca de la URL: nadie puede ver ni tocar la rutina de otro.
 
 Cada sesión terminada queda en `Seguimiento` como una foto (nombre, series, peso), así el historial no cambia
 si después el usuario cambia de rutina. El resumen se calcula en `src/services/resumen.js` (función pura, testeada aparte)
 y une el mismo ejercicio entre rutinas distintas por su ficha del catálogo.
 
-**Volumen y 1RM** (`src/services/fuerza.js`): volumen = series × reps × peso, asumiendo el mismo peso y reps
-en todas las series. El 1RM se estima con la fórmula de Epley, `peso × (1 + reps / 30)`, solo entre 1 y 12 reps:
-con más repeticiones la estimación deja de ser confiable y se devuelve `null`. El front tiene una copia de estas
+**Volumen y 1RM** (`src/services/fuerza.js`, `resumirSeries`): el volumen suma peso × reps de cada serie que tenga
+los dos datos. El 1RM se estima con la fórmula de Epley, `peso × (1 + reps / 30)`, en cada serie y se queda con el mejor,
+solo entre 1 y 12 reps: con más repeticiones la estimación deja de ser confiable y se devuelve `null`. En la evolución
+de cada ejercicio, el peso del día es el de la serie más pesada. Las sesiones guardadas antes del registro por serie
+(un solo `pesoKg`/`repsHechas` por ejercicio) se leen como N series iguales, como se calculaban antes. El front tiene una copia de estas
 funciones en `frontend/src/utils/fuerza.js` para mostrar resultados al instante (si cambiás una, cambiá la otra).
 
 Las validaciones de los datos del usuario están en `src/validaciones/usuario.js` y las comparten el registro y el perfil.
@@ -52,7 +55,7 @@ subdocumentos permiten guardar checks mediante `diaId` y `ejercicioId`.
 | PATCH | `/api/perfil` | Con token. Cuerpo: cualquiera de `name`, `age`, `weight`, `goal` (solo cambia los que mandes). El correo y la contraseña no se editan acá. |
 | GET | `/api/rutina` | Con token. La rutina del usuario logueado: `{ rutina }`, o `{ rutina: null }` si todavía no eligió. |
 | PUT | `/api/rutina` | Con token. Cuerpo: `{ "plantillas": ["codigo", ...] }` (1 a 7). Copia esas plantillas como días, en orden, y reemplaza la rutina anterior. 400 si algún código no existe o pasa de 7 días. |
-| PATCH | `/api/rutina/ejercicios/:id` | Con token. Cuerpo: `completado` (true/false), `pesoKg` (0-1000) y/o `repsHechas` (entero 1-100); `null` borra peso o reps. Devuelve `{ ejercicio }`; 404 si no es de tu rutina. |
+| PATCH | `/api/rutina/ejercicios/:id` | Con token. Cuerpo: `completado` (true/false) y/o `seriesHechas`: la lista completa de series, `[{ "pesoKg": 60, "reps": 10 }, ...]` (hasta 20; peso 0-1000, reps entero 1-100, cualquiera puede ser `null`). Las series vacías del final se descartan. Devuelve `{ ejercicio }`; 404 si no es de tu rutina. |
 | POST | `/api/rutina/dias/:diaId/terminar` | Con token. Guarda la sesión del día en el historial (`Seguimiento`) y desmarca sus checks; el peso queda como referencia. 201 con `{ sesion, rutina }`; 400 si no hay ningún ejercicio marcado. |
 | GET | `/api/seguimiento/resumen` | Con token. `?dias=7` (7, 30 o 90). Devuelve `sesiones`, `ejerciciosCompletados`, `volumenKg`, `progreso` (por ejercicio: primero, último y máximo peso, mejor 1RM estimado, volumen y la serie para graficar) e `historial` (últimas 10 sesiones, con su volumen). |
 | GET | `/api/plantillas` | Todas las rutinas del catálogo. Filtros opcionales: `nivel` (principiante, intermedio, avanzado), `categoria`, `sexo` (masculino, femenino, unisex). Pedir un sexo también trae las unisex. |

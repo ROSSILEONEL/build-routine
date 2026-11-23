@@ -2396,3 +2396,134 @@ a.user-name {
 a.user-name:hover {
   color: var(--accent);
 }
+
+/* ---------- Registro por serie ----------
+   Las series van debajo del nombre del ejercicio, a todo el ancho de la tarjeta:
+   una fila por serie con peso × reps. */
+
+.exercise-card,
+.exercise-card.completed {
+  grid-template-columns: 24px 40px minmax(0, 1fr);
+  align-items: start;
+}
+
+.exercise-card > .exercise-check,
+.exercise-card > .exercise-icon {
+  align-self: center;
+}
+
+.series-log {
+  display: grid;
+  grid-column: 3 / -1;
+  gap: 6px;
+  max-width: 340px;
+}
+
+.series-head,
+.series-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 14px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.series-head span {
+  color: #78857c;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* La "×" vive en la celda de reps para que el lector de pantalla no la lea; la acomodamos en su columna. */
+.series-cell {
+  display: contents;
+}
+
+.series-number {
+  display: grid;
+  height: 31px;
+  place-items: center;
+  border-radius: 7px;
+  background: #1a211e;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.exercise-card.completed .series-number {
+  background: var(--accent-dark);
+  color: var(--accent);
+}
+
+.series-times {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.series-add {
+  justify-self: start;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px dashed #3a4740;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.series-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.series-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .exercise-card,
+  .exercise-card.completed {
+    grid-template-columns: 44px 36px minmax(0, 1fr);
+  }
+
+  .series-log {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .series-head,
+  .series-row {
+    grid-template-columns: 44px minmax(0, 1fr) 16px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .series-head span {
+    font-size: 11px;
+  }
+
+  .series-number {
+    height: 44px;
+    font-size: 14px;
+  }
+
+  .series-times {
+    font-size: 14px;
+  }
+
+  .series-add {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 440px) {
+  .exercise-card,
+  .exercise-card.completed {
+    grid-template-columns: 44px 34px minmax(0, 1fr);
+  }
+}

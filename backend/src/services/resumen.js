@@ -1,4 +1,4 @@
-import { calcularVolumen, estimar1RM } from './fuerza.js';
+import { resumirSeries } from './fuerza.js';
 
 // Arma el resumen de progreso a partir de las sesiones terminadas (ordenadas de la más vieja a la más nueva).
 // Es una función pura: no toca la base, así se testea fácil y se puede usar con Mongo o con datos en memoria.
@@ -10,6 +10,14 @@ const tieneValor = (valor) => valor !== null && valor !== undefined;
 // Clave para reconocer "el mismo ejercicio" aunque el usuario haya cambiado de rutina:
 // el código de la ficha del catálogo, o el nombre si no tiene ficha.
 const claveDe = (check) => check.ficha ?? check.nombre.trim().toLowerCase();
+
+// Las series de un check. Las sesiones anteriores al registro por serie guardaban un solo peso y reps
+// para todo el ejercicio: las tratamos como N series iguales, que es lo que se asumía en ese momento.
+function seriesDe(check) {
+  if (check.seriesHechas?.length) return check.seriesHechas;
+  if (!tieneValor(check.pesoKg)) return [];
+  return Array.from({ length: check.series ?? 1 }, () => ({ pesoKg: check.pesoKg, reps: check.repsHechas ?? null }));
+}
 
 // Mayor valor de una lista ignorando los null; null si no hay ninguno.
 function maximo(valores) {
@@ -27,20 +35,22 @@ export function resumir(sesiones) {
     for (const check of sesion.checks) {
       if (!check.completado) continue;
       ejerciciosCompletados += 1;
-      if (!tieneValor(check.pesoKg)) continue;
+      const series = seriesDe(check);
+      const datos = resumirSeries(series);
+      if (!datos) continue;
 
-      const reps = check.repsHechas ?? null;
-      const volumen = calcularVolumen(check.pesoKg, reps, check.series);
-      volumenSesion += volumen ?? 0;
+      volumenSesion += datos.volumenKg ?? 0;
 
       const clave = claveDe(check);
       if (!progreso.has(clave)) progreso.set(clave, { clave, nombre: check.nombre, serie: [] });
+      // Un punto por sesión: la serie más pesada representa el día (es lo que se grafica).
       progreso.get(clave).serie.push({
         fecha: sesion.fecha,
-        pesoKg: check.pesoKg,
-        repsHechas: reps,
-        rmEstimado: estimar1RM(check.pesoKg, reps),
-        volumenKg: volumen,
+        pesoKg: datos.pesoKg,
+        repsHechas: datos.reps,
+        series: series.length,
+        rmEstimado: datos.rmEstimado,
+        volumenKg: datos.volumenKg,
       });
     }
     volumenKg += volumenSesion;

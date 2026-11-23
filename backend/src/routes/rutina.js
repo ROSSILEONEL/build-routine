@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { MAX_DIAS } from '../models/Routine.js';
+import { MAX_DIAS, MAX_SERIES } from '../models/Routine.js';
 import { ErrorHttp } from '../middlewares/errores.js';
 import { requiereAuth } from '../middlewares/auth.js';
 
@@ -15,8 +15,7 @@ export function armarDias(plantillas) {
     ejercicios: dia.ejercicios.map(({ revisar: _revisar, ...ejercicio }) => ({
       ...ejercicio,
       completado: false,
-      pesoKg: null,
-      repsHechas: null,
+      seriesHechas: [],
     })),
   })));
 }
@@ -33,25 +32,37 @@ function leerCodigos(body) {
   return plantillas.map((codigo) => codigo.trim());
 }
 
+const pesoValido = (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000);
+const repsValidas = (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 100);
+const serieVacia = (serie) => serie.pesoKg === null && serie.reps === null;
+
+// [{ pesoKg, reps }, ...] → la misma lista validada. Las series vacías del final se descartan
+// (así borrar los datos de la última serie la saca), pero las del medio se conservan para no correr el orden.
+function leerSeries(series) {
+  if (!Array.isArray(series)) throw new ErrorHttp(400, '"seriesHechas" tiene que ser una lista de { pesoKg, reps }');
+  if (series.length > MAX_SERIES) throw new ErrorHttp(400, `Podés cargar hasta ${MAX_SERIES} series por ejercicio`);
+  const limpias = series.map((serie, i) => {
+    if (typeof serie !== 'object' || serie === null || Array.isArray(serie)) {
+      throw new ErrorHttp(400, `La serie ${i + 1} tiene que ser un objeto { pesoKg, reps }`);
+    }
+    const pesoKg = serie.pesoKg ?? null;
+    const reps = serie.reps ?? null;
+    if (!pesoValido(pesoKg)) throw new ErrorHttp(400, `Serie ${i + 1}: el peso tiene que ser un número entre 0 y 1000, o null`);
+    if (!repsValidas(reps)) throw new ErrorHttp(400, `Serie ${i + 1}: las reps tienen que ser un entero entre 1 y 100, o null`);
+    return { pesoKg, reps };
+  });
+  while (limpias.length && serieVacia(limpias.at(-1))) limpias.pop();
+  return limpias;
+}
+
 function leerCambios(body) {
   const cambios = {};
   if ('completado' in body) {
     if (typeof body.completado !== 'boolean') throw new ErrorHttp(400, '"completado" tiene que ser true o false');
     cambios.completado = body.completado;
   }
-  if ('pesoKg' in body) {
-    const { pesoKg } = body;
-    const valido = pesoKg === null || (typeof pesoKg === 'number' && Number.isFinite(pesoKg) && pesoKg >= 0 && pesoKg <= 1000);
-    if (!valido) throw new ErrorHttp(400, '"pesoKg" tiene que ser un número entre 0 y 1000, o null para borrarlo');
-    cambios.pesoKg = pesoKg;
-  }
-  if ('repsHechas' in body) {
-    const { repsHechas } = body;
-    const valido = repsHechas === null || (Number.isInteger(repsHechas) && repsHechas >= 1 && repsHechas <= 100);
-    if (!valido) throw new ErrorHttp(400, '"repsHechas" tiene que ser un entero entre 1 y 100, o null para borrarlo');
-    cambios.repsHechas = repsHechas;
-  }
-  if (Object.keys(cambios).length === 0) throw new ErrorHttp(400, 'Mandá "completado", "pesoKg" y/o "repsHechas"');
+  if ('seriesHechas' in body) cambios.seriesHechas = leerSeries(body.seriesHechas);
+  if (Object.keys(cambios).length === 0) throw new ErrorHttp(400, 'Mandá "completado" y/o "seriesHechas"');
   return cambios;
 }
 
@@ -80,7 +91,8 @@ export function rutinaRouter({ rutinas, plantillas, seguimientos }, secreto) {
     response.json({ rutina: await rutinas.guardarDeUsuario(request.usuarioId, dias) });
   });
 
-  // PATCH /api/rutina/ejercicios/:id  { completado?, pesoKg?, repsHechas? }
+  // PATCH /api/rutina/ejercicios/:id  { completado?, seriesHechas?: [{ pesoKg, reps }] }
+  // seriesHechas reemplaza la lista completa de series del ejercicio.
   router.patch('/ejercicios/:id', async (request, response) => {
     const cambios = leerCambios(request.body ?? {});
     const ejercicio = await rutinas.actualizarEjercicio(request.usuarioId, request.params.id, cambios);
@@ -89,7 +101,7 @@ export function rutinaRouter({ rutinas, plantillas, seguimientos }, secreto) {
   });
 
   // POST /api/rutina/dias/:diaId/terminar
-  // Guarda la sesión del día en el historial y desmarca sus checks (peso y reps quedan como referencia).
+  // Guarda la sesión del día en el historial y desmarca sus checks (las series quedan como referencia).
   router.post('/dias/:diaId/terminar', async (request, response) => {
     const rutina = await rutinas.buscarDeUsuario(request.usuarioId);
     const dia = rutina?.dias.find((d) => d.id === request.params.diaId);
@@ -109,8 +121,7 @@ export function rutinaRouter({ rutinas, plantillas, seguimientos }, secreto) {
         ficha: e.ejercicioId,
         nombre: e.nombre,
         completado: e.completado,
-        pesoKg: e.pesoKg,
-        repsHechas: e.repsHechas ?? null,
+        seriesHechas: e.seriesHechas ?? [],
         series: e.series,
         repeticiones: e.repeticiones,
       })),

@@ -34,9 +34,10 @@ beforeEach(async () => {
 });
 
 describe('POST /api/rutina/dias/:diaId/terminar', () => {
-  test('guarda la sesión, desmarca los checks y conserva el peso', async () => {
+  test('guarda la sesión con sus series, desmarca los checks y conserva las series', async () => {
     const [primero, segundo] = dia.ejercicios;
-    await patch(primero.id, { completado: true, pesoKg: 40 }).expect(200);
+    const seriesHechas = [{ pesoKg: 40, reps: 10 }, { pesoKg: 40, reps: 8 }];
+    await patch(primero.id, { completado: true, seriesHechas }).expect(200);
     await patch(segundo.id, { completado: true }).expect(200);
 
     const res = await terminar(dia.id).expect(201);
@@ -46,7 +47,10 @@ describe('POST /api/rutina/dias/:diaId/terminar', () => {
 
     const ejercicios = res.body.rutina.dias[0].ejercicios;
     assert.ok(ejercicios.every((e) => e.completado === false));
-    assert.equal(ejercicios[0].pesoKg, 40);
+    assert.deepEqual(ejercicios[0].seriesHechas, seriesHechas);
+
+    const [guardada] = repos.seguimientos._todas;
+    assert.deepEqual(guardada.checks[0].seriesHechas, seriesHechas);
   });
 
   test('sin ningún ejercicio marcado responde 400', async () => {
@@ -63,37 +67,42 @@ describe('POST /api/rutina/dias/:diaId/terminar', () => {
 });
 
 describe('repeticiones, volumen y 1RM', () => {
-  test('el PATCH guarda repsHechas y valida que sea entero entre 1 y 100', async () => {
-    const id = dia.ejercicios[0].id;
-    const res = await patch(id, { repsHechas: 8 }).expect(200);
-    assert.equal(res.body.ejercicio.repsHechas, 8);
-    await patch(id, { repsHechas: null }).expect(200);
-    await patch(id, { repsHechas: 0 }).expect(400);
-    await patch(id, { repsHechas: 7.5 }).expect(400);
-    await patch(id, { repsHechas: '8' }).expect(400);
-  });
-
-  test('el resumen calcula volumen (series × reps × peso) y el mejor 1RM estimado', async () => {
+  test('el resumen suma el volumen serie por serie y toma el mejor 1RM de todas', async () => {
     const press = dia.ejercicios[0];
-    const series = press.series ?? 1;
-    await patch(press.id, { completado: true, pesoKg: 60, repsHechas: 10 }).expect(200);
+    // Pirámide: cada serie con su peso y sus reps.
+    await patch(press.id, {
+      completado: true,
+      seriesHechas: [{ pesoKg: 60, reps: 10 }, { pesoKg: 65, reps: 8 }, { pesoKg: 70, reps: 5 }],
+    }).expect(200);
     await terminar(dia.id).expect(201);
-    await patch(press.id, { completado: true, pesoKg: 70, repsHechas: 5 }).expect(200);
-    const fin = await terminar(dia.id).expect(201);
-    // Las reps quedan como referencia para la próxima, igual que el peso.
-    assert.equal(fin.body.rutina.dias[0].ejercicios[0].repsHechas, 5);
 
     const { body } = await resumen().expect(200);
     const [fila] = body.progreso;
-    // Epley: 60 × (1 + 10/30) = 80 ; 70 × (1 + 5/30) = 81.7 → el mejor es 81.7
-    assert.equal(fila.rmEstimado, 81.7);
-    assert.equal(fila.volumenKg, series * 10 * 60 + series * 5 * 70);
-    assert.equal(body.volumenKg, fila.volumenKg);
-    assert.equal(body.historial[0].volumenKg, series * 5 * 70);
+    // Volumen: 60×10 + 65×8 + 70×5 = 600 + 520 + 350
+    assert.equal(fila.volumenKg, 1470);
+    assert.equal(body.volumenKg, 1470);
+    assert.equal(body.historial[0].volumenKg, 1470);
+    // Epley: 60→80 ; 65→82.3 ; 70→81.7 → el mejor es el de la serie de 65 kg, no el de la más pesada
+    assert.equal(fila.rmEstimado, 82.3);
+    // El gráfico usa la serie más pesada del día.
+    assert.equal(fila.ultimo, 70);
+    assert.equal(fila.serie[0].repsHechas, 5);
+    assert.equal(fila.serie[0].series, 3);
+  });
+
+  test('una serie sin reps no suma volumen, pero las demás sí', async () => {
+    await patch(dia.ejercicios[0].id, {
+      completado: true,
+      seriesHechas: [{ pesoKg: 50, reps: 10 }, { pesoKg: 55, reps: null }],
+    }).expect(200);
+    await terminar(dia.id).expect(201);
+    const [fila] = (await resumen().expect(200)).body.progreso;
+    assert.equal(fila.volumenKg, 500);
+    assert.equal(fila.maximo, 55); // el peso sí cuenta para la evolución
   });
 
   test('sin reps cargadas no inventa 1RM ni volumen', async () => {
-    await patch(dia.ejercicios[0].id, { completado: true, pesoKg: 50 }).expect(200);
+    await patch(dia.ejercicios[0].id, { completado: true, seriesHechas: [{ pesoKg: 50 }] }).expect(200);
     await terminar(dia.id).expect(201);
     const [fila] = (await resumen().expect(200)).body.progreso;
     assert.equal(fila.rmEstimado, null);
@@ -110,7 +119,7 @@ describe('GET /api/seguimiento/resumen', () => {
   test('suma las sesiones y muestra la evolución del peso', async () => {
     const press = dia.ejercicios[0];
     for (const pesoKg of [40, 42.5, 45]) {
-      await patch(press.id, { completado: true, pesoKg }).expect(200);
+      await patch(press.id, { completado: true, seriesHechas: [{ pesoKg }] }).expect(200);
       await terminar(dia.id).expect(201);
     }
 
@@ -159,4 +168,29 @@ test('resumir une el mismo ejercicio entre rutinas distintas por su ficha', () =
   assert.equal(progreso.length, 1);
   assert.equal(progreso[0].registros, 2);
   assert.equal(progreso[0].ultimo, 55);
+});
+
+test('resumir sigue leyendo las sesiones guardadas antes del registro por serie', () => {
+  // Formato viejo: un solo peso y reps para todo el ejercicio, con 4 series en el plan.
+  const vieja = {
+    id: 'vieja',
+    fecha: new Date('2026-11-01'),
+    diaNombre: 'Día',
+    checks: [{ ficha: 'press-banca', nombre: 'Press de banca', completado: true, pesoKg: 100, repsHechas: 10, series: 4 }],
+  };
+  const nueva = {
+    id: 'nueva',
+    fecha: new Date('2026-11-03'),
+    diaNombre: 'Día',
+    checks: [{
+      ficha: 'press-banca', nombre: 'Press de banca', completado: true, series: 4,
+      seriesHechas: [{ pesoKg: 105, reps: 8 }, { pesoKg: 100, reps: 8 }],
+    }],
+  };
+  const { progreso, volumenKg, historial } = resumir([vieja, nueva]);
+  assert.equal(historial[1].volumenKg, 4000); // 4 × 10 × 100, como se calculaba antes
+  assert.equal(historial[0].volumenKg, 1640); // 105×8 + 100×8
+  assert.equal(volumenKg, 5640);
+  assert.equal(progreso[0].primero, 100);
+  assert.equal(progreso[0].ultimo, 105);
 });

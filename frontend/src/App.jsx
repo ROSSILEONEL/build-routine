@@ -6,7 +6,7 @@ import ElegirRutina from './components/ElegirRutina.jsx';
 import GruposMusculares from './components/GruposMusculares.jsx';
 import Perfil from './components/Perfil.jsx';
 import Progreso from './components/Progreso.jsx';
-import { epley, formatoKg } from './utils/fuerza.js';
+import { formatoKg, resumirSeries } from './utils/fuerza.js';
 
 const goalLabels = {
   strength: 'Ganar fuerza',
@@ -35,20 +35,35 @@ function exerciseDetail(ej) {
   ].filter(Boolean).join(' · ');
 }
 
-// Campos que el usuario carga en cada ejercicio: cómo se validan y cómo se convierten.
+// Campos que el usuario carga en cada serie: cómo se validan y cómo se convierten.
 const LOG_FIELDS = {
   pesoKg: {
     parse: (texto) => Number(texto),
     valid: (n) => Number.isFinite(n) && n >= 0 && n <= 1000,
     error: 'El peso tiene que estar entre 0 y 1000 kg.',
   },
-  repsHechas: {
+  reps: {
     parse: (texto) => Number(texto),
     valid: (n) => Number.isInteger(n) && n >= 1 && n <= 100,
     error: 'Las repeticiones tienen que ser un número entero entre 1 y 100.',
   },
 };
-const draftKey = (exerciseId, field) => `${exerciseId}:${field}`;
+const MAX_SERIES = 20;
+const draftKey = (exerciseId, index, field) => `${exerciseId}:${index}:${field}`;
+const SERIE_VACIA = { pesoKg: null, reps: null };
+
+// Cuántas filas de series mostrar: las del plan, las ya cargadas o las que el usuario sumó con "+ Serie".
+const seriesRows = (exercise, requested = 0) => Math.min(
+  MAX_SERIES,
+  Math.max(exercise.series ?? 1, exercise.seriesHechas?.length ?? 0, requested),
+);
+
+// Las series para mandar al servidor: sin las vacías del final.
+function trimSeries(series) {
+  const copia = [...series];
+  while (copia.length && copia.at(-1).pesoKg === null && copia.at(-1).reps === null) copia.pop();
+  return copia;
+}
 
 const warmupText = (lista) => lista.map((t) => (t.duracion ? `${t.nombre} (${t.duracion})` : t.nombre)).join(', ');
 
@@ -87,6 +102,8 @@ function App() {
   const [rutinaIntento, setRutinaIntento] = useState(0);
   const [editingRoutine, setEditingRoutine] = useState(false);
   const [fieldDrafts, setFieldDrafts] = useState({});
+  // Series extra que el usuario sumó con "+ Serie" y todavía no cargó: { [ejercicioId]: filas }
+  const [requestedRows, setRequestedRows] = useState({});
   // Al abrir la app, si hay un token guardado lo validamos con el backend antes de mostrar nada.
   const [checkingSession, setCheckingSession] = useState(() => Boolean(sesion.token()));
   const [authMode, setAuthMode] = useState('login');
@@ -118,6 +135,7 @@ function App() {
     setRutina(undefined);
     setEditingRoutine(false);
     setFieldDrafts({});
+    setRequestedRows({});
     setAuthMode('login');
     setAuthError('');
     setNotice('');
@@ -218,8 +236,9 @@ function App() {
       const { sesion: terminada, rutina: actualizada } = await terminarSesion(day.id);
       setRutina(actualizada);
       setFieldDrafts({});
+      setRequestedRows({});
       setProgressVersion((v) => v + 1);
-      setNotice(`¡Sesión guardada! ${terminada.completados}/${terminada.total} ejercicios. Los checks quedaron listos para la próxima; el peso queda como referencia.`);
+      setNotice(`¡Sesión guardada! ${terminada.completados}/${terminada.total} ejercicios. Los checks quedaron listos para la próxima; tus series quedan como referencia.`);
     } catch (error) {
       handleApiError(error, 'No se pudo terminar la sesión');
     } finally {
@@ -227,9 +246,10 @@ function App() {
     }
   }
 
-  // Peso y reps se guardan al salir del campo (o con Enter), no en cada tecla.
-  function commitField(exercise, field) {
-    const key = draftKey(exercise.id, field);
+  // Peso y reps de cada serie se guardan al salir del campo (o con Enter), no en cada tecla.
+  // Se manda la lista completa de series del ejercicio.
+  function commitField(exercise, index, field) {
+    const key = draftKey(exercise.id, index, field);
     const draft = fieldDrafts[key];
     setFieldDrafts(({ [key]: _descartado, ...resto }) => resto);
     if (draft === undefined) return;
@@ -239,18 +259,38 @@ function App() {
       setNotice(error);
       return;
     }
-    if (value !== exercise[field]) updateExercise(exercise, { [field]: value });
+
+    const filas = seriesRows(exercise, requestedRows[exercise.id]);
+    const series = Array.from({ length: filas }, (_, i) => ({ ...SERIE_VACIA, ...exercise.seriesHechas?.[i] }));
+    if (series[index][field] === value) return;
+    series[index] = { ...series[index], [field]: value };
+    // La próxima serie suele arrancar con el último peso usado: lo copiamos a las series siguientes
+    // que todavía no se hicieron (sin reps). Así en una pirámide cada cambio de peso se arrastra hacia abajo.
+    // Las reps no se copian, así una serie no suma volumen hasta que cargás sus reps.
+    if (field === 'pesoKg' && value !== null) {
+      for (let i = index + 1; i < series.length; i += 1) {
+        if (series[i].reps === null) series[i] = { ...series[i], pesoKg: value };
+      }
+    }
+    updateExercise(exercise, { seriesHechas: trimSeries(series) });
   }
 
   // Valor que muestra un campo: lo que estás escribiendo, o lo guardado.
-  const fieldValue = (exercise, field) => fieldDrafts[draftKey(exercise.id, field)] ?? exercise[field] ?? '';
-  const setDraft = (exercise, field, value) => setFieldDrafts((d) => ({ ...d, [draftKey(exercise.id, field)]: value }));
+  const fieldValue = (exercise, index, field) => (
+    fieldDrafts[draftKey(exercise.id, index, field)] ?? exercise.seriesHechas?.[index]?.[field] ?? ''
+  );
+  const setDraft = (exercise, index, field, value) => setFieldDrafts((d) => ({ ...d, [draftKey(exercise.id, index, field)]: value }));
+  const addSeriesRow = (exercise) => setRequestedRows((filas) => ({
+    ...filas,
+    [exercise.id]: Math.min(MAX_SERIES, seriesRows(exercise, filas[exercise.id]) + 1),
+  }));
 
   function handleRoutineSaved(nueva) {
     setRutina(nueva);
     setEditingRoutine(false);
     setSelectedDayId('');
     setFieldDrafts({});
+    setRequestedRows({});
   }
 
   if (checkingSession) {
@@ -477,53 +517,81 @@ function App() {
                     <span className="exercise-count">{selectedDay.ejercicios.length} ejercicios</span>
                   </div>
                   <div className="exercise-list">
-                    {selectedDay.ejercicios.map((exercise, index) => (
-                      <article className={`exercise-card${exercise.completado ? ' completed' : ''}`} key={exercise.id}>
-                        <label className="exercise-check" aria-label={`${exercise.completado ? 'Marcar pendiente' : 'Marcar completado'}: ${exercise.nombre}`}>
-                          <input
-                            type="checkbox"
-                            checked={exercise.completado}
-                            onChange={(event) => updateExercise(exercise, { completado: event.target.checked })}
-                          />
-                          <span className="checkmark" aria-hidden="true">✓</span>
-                        </label>
-                        <span className="exercise-icon exercise-order" aria-hidden="true">{index + 1}</span>
-                        <div className="exercise-main">
-                          <span className="exercise-index">EJERCICIO {String(index + 1).padStart(2, '0')}</span>
-                          <h4>{exercise.nombre}</h4>
-                          <p>{exerciseDetail(exercise)}</p>
-                          {epley(exercise.pesoKg, exercise.repsHechas) !== null && (
-                            <p className="exercise-rm">1RM estimado: {formatoKg(epley(exercise.pesoKg, exercise.repsHechas))}</p>
-                          )}
-                        </div>
-                        <div className="exercise-log">
-                          {[
-                            { field: 'pesoKg', label: 'PESO', unit: 'kg', step: '0.5', max: '1000', aria: 'Peso usado en', mode: 'decimal' },
-                            { field: 'repsHechas', label: 'REPS', unit: 'rep', step: '1', max: '100', aria: 'Repeticiones hechas por serie en', mode: 'numeric' },
-                          ].map(({ field, label, unit, step, max, aria, mode }) => (
-                            <label className="weight-input" key={field}>
-                              <span>{label}</span>
-                              <span className="weight-field">
-                                <input
-                                  type="number"
-                                  inputMode={mode}
-                                  min={field === 'repsHechas' ? '1' : '0'}
-                                  max={max}
-                                  step={step}
-                                  value={fieldValue(exercise, field)}
-                                  onChange={(event) => setDraft(exercise, field, event.target.value)}
-                                  onBlur={() => commitField(exercise, field)}
-                                  onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                  aria-label={`${aria} ${exercise.nombre}`}
-                                  placeholder="—"
-                                />
-                                <span>{unit}</span>
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
+                    {selectedDay.ejercicios.map((exercise, index) => {
+                      const resumen = resumirSeries(exercise.seriesHechas);
+                      const filas = seriesRows(exercise, requestedRows[exercise.id]);
+                      return (
+                        <article className={`exercise-card${exercise.completado ? ' completed' : ''}`} key={exercise.id}>
+                          <label className="exercise-check">
+                            <input
+                              type="checkbox"
+                              checked={exercise.completado}
+                              onChange={(event) => updateExercise(exercise, { completado: event.target.checked })}
+                              aria-label={`Hecho: ${exercise.nombre}`}
+                            />
+                            <span className="checkmark" aria-hidden="true">✓</span>
+                          </label>
+                          <span className="exercise-icon exercise-order" aria-hidden="true">{index + 1}</span>
+                          <div className="exercise-main">
+                            <span className="exercise-index">EJERCICIO {String(index + 1).padStart(2, '0')}</span>
+                            <h4>{exercise.nombre}</h4>
+                            <p>{exerciseDetail(exercise)}</p>
+                            {(resumen?.rmEstimado || resumen?.volumenKg) && (
+                              <p className="exercise-rm">
+                                {[
+                                  resumen.rmEstimado && `1RM est. ${formatoKg(resumen.rmEstimado)}`,
+                                  resumen.volumenKg && `Vol. ${formatoKg(resumen.volumenKg)}`,
+                                ].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                          <div className="series-log" role="group" aria-label={`Series de ${exercise.nombre}`}>
+                            <div className="series-head" aria-hidden="true">
+                              <span>SERIE</span><span>PESO</span><span /><span>REPS</span>
+                            </div>
+                            {Array.from({ length: filas }, (_, serie) => (
+                              <div className="series-row" key={serie}>
+                                <span className="series-number" aria-hidden="true">{serie + 1}</span>
+                                {[
+                                  { field: 'pesoKg', unit: 'kg', step: '0.5', min: '0', max: '1000', aria: 'Peso', mode: 'decimal' },
+                                  { field: 'reps', unit: 'rep', step: '1', min: '1', max: '100', aria: 'Reps', mode: 'numeric' },
+                                ].map(({ field, unit, step, min, max, aria, mode }, i) => (
+                                  <span className="series-cell" key={field}>
+                                    {i === 1 && <span className="series-times" aria-hidden="true">×</span>}
+                                    <span className="weight-field">
+                                      <input
+                                        type="number"
+                                        inputMode={mode}
+                                        min={min}
+                                        max={max}
+                                        step={step}
+                                        value={fieldValue(exercise, serie, field)}
+                                        onChange={(event) => setDraft(exercise, serie, field, event.target.value)}
+                                        onBlur={() => commitField(exercise, serie, field)}
+                                        onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                                        aria-label={`${aria} de la serie ${serie + 1} en ${exercise.nombre}`}
+                                        placeholder="—"
+                                      />
+                                      <span>{unit}</span>
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            ))}
+                            {filas < MAX_SERIES && (
+                              <button
+                                className="series-add"
+                                type="button"
+                                onClick={() => addSeriesRow(exercise)}
+                                aria-label={`Sumar una serie a ${exercise.nombre}`}
+                              >
+                                + Serie
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                   <div className="finish-row">
                     <button
@@ -540,7 +608,7 @@ function App() {
                   {selectedDay.enfriamiento.length > 0 && (
                     <p className="workout-tip"><span aria-hidden="true">❄</span> Para cerrar: {warmupText(selectedDay.enfriamiento)}</p>
                   )}
-                  <p className="workout-tip"><span aria-hidden="true">ⓘ</span> Marcá cada ejercicio y anotá el peso y las reps por serie. Con eso calculamos tu volumen y tu 1RM. Al final, apretá Terminar sesión.</p>
+                  <p className="workout-tip"><span aria-hidden="true">ⓘ</span> Anotá peso y reps de cada serie (el peso se copia a las series siguientes que todavía no hiciste) y marcá el ejercicio como hecho. Con eso calculamos tu volumen y tu 1RM. Al final, apretá Terminar sesión.</p>
                 </div>
               )}
             </div>

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { serieHechaSchema } from './Routine.js';
 
 // Una sesión terminada: la "foto" de un día de la rutina en el momento en que el usuario apretó "Terminar sesión".
 // Guardamos nombre, series y reps además del id porque la rutina puede cambiar después:
@@ -10,6 +11,9 @@ const checkSchema = new mongoose.Schema(
     ficha: { type: String, default: null }, // código del catálogo: une el mismo ejercicio entre rutinas distintas
     nombre: { type: String, required: true, trim: true },
     completado: { type: Boolean, default: false },
+    seriesHechas: { type: [serieHechaSchema], default: [] },
+    // Formato anterior (un solo peso y reps para todas las series). Solo lo tienen las sesiones viejas;
+    // el resumen lo sigue leyendo para no perder ese historial.
     pesoKg: { type: Number, min: 0, max: 1000, default: null },
     repsHechas: { type: Number, min: 1, max: 100, default: null },
     series: { type: Number, default: null },

@@ -81,7 +81,7 @@ export function guardarMiRutina(codigos) {
   return pedir('/rutina', { method: 'PUT', body: { plantillas: codigos } });
 }
 
-// cambios: { completado?, pesoKg?, repsHechas? } → { ejercicio }
+// cambios: { completado?, seriesHechas?: [{ pesoKg, reps }] } → { ejercicio }
 export function actualizarEjercicio(id, cambios) {
   return pedir(`/rutina/ejercicios/${encodeURIComponent(id)}`, { method: 'PATCH', body: cambios });
 }

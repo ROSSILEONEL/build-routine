@@ -24,6 +24,28 @@ export function calcularVolumen(pesoKg, reps, series) {
   return redondear((series ?? 1) * reps * pesoKg);
 }
 
+const tieneValor = (valor) => valor !== null && valor !== undefined;
+
+// Igual que resumirSeries del backend: serie top (más pesada), volumen sumado serie por serie y mejor 1RM.
+// Devuelve null si ninguna serie tiene peso.
+export function resumirSeries(series) {
+  const conPeso = (series ?? []).filter((serie) => tieneValor(serie?.pesoKg));
+  if (conPeso.length === 0) return null;
+
+  const top = conPeso.reduce((mejor, serie) => (
+    serie.pesoKg > mejor.pesoKg || (serie.pesoKg === mejor.pesoKg && (serie.reps ?? 0) > (mejor.reps ?? 0)) ? serie : mejor
+  ));
+  const volumenes = conPeso.map((serie) => calcularVolumen(serie.pesoKg, serie.reps, 1)).filter(tieneValor);
+  const rms = conPeso.map((serie) => epley(serie.pesoKg, serie.reps)).filter(tieneValor);
+
+  return {
+    pesoKg: top.pesoKg,
+    reps: top.reps ?? null,
+    volumenKg: volumenes.length ? redondear(volumenes.reduce((total, v) => total + v, 0)) : null,
+    rmEstimado: rms.length ? Math.max(...rms) : null,
+  };
+}
+
 // Tabla clásica de % del 1RM y las repeticiones aproximadas que se pueden hacer con esa carga.
 export const ZONAS_CARGA = [
   { porcentaje: 100, reps: '1', zona: 'Máximo' },

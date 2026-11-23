@@ -2,10 +2,26 @@ import mongoose from 'mongoose';
 import { SECCIONES, tiempoSchema } from './Plantilla.js';
 
 export const MAX_DIAS = 7;
+export const MAX_SERIES = 20;
 
 // La rutina de cada usuario: una copia de una o más plantillas del catálogo.
 // Es una copia (no una referencia) para que si mañana cambia el catálogo, la rutina del usuario no cambie sola.
-// Cada ejercicio guarda el estado actual: si está hecho, con qué peso y cuántas repeticiones.
+// Cada ejercicio guarda el estado actual: si está hecho y, serie por serie, con qué peso y cuántas repeticiones.
+
+// Una serie cargada. Los dos valores son opcionales: se puede anotar el peso antes de hacer la serie.
+export const serieHechaSchema = new mongoose.Schema(
+  {
+    pesoKg: { type: Number, min: 0, max: 1000, default: null },
+    reps: {
+      type: Number,
+      min: 1,
+      max: 100,
+      default: null,
+      validate: { validator: (v) => v === null || Number.isInteger(v), message: 'Las reps tienen que ser un número entero' },
+    },
+  },
+  { _id: false }
+);
 
 const ejercicioSchema = new mongoose.Schema({
   orden: { type: Number, required: true, min: 1 },
@@ -16,8 +32,12 @@ const ejercicioSchema = new mongoose.Schema({
   repeticiones: { type: String, default: null },
   descanso: { type: String, default: null },
   completado: { type: Boolean, default: false },
-  pesoKg: { type: Number, min: 0, max: 1000, default: null },
-  repsHechas: { type: Number, min: 1, max: 100, default: null }, // reps reales por serie (para volumen y 1RM)
+  // Lo que hizo en cada serie, en orden (para volumen y 1RM). Puede tener más o menos series que las del plan.
+  seriesHechas: {
+    type: [serieHechaSchema],
+    default: [],
+    validate: [(v) => v.length <= MAX_SERIES, `Hasta ${MAX_SERIES} series por ejercicio`],
+  },
 });
 
 const diaSchema = new mongoose.Schema({

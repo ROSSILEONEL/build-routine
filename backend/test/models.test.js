@@ -53,6 +53,17 @@ test('Seguimiento aplica valores por defecto y rechaza peso negativo', async () 
   });
 });
 
+test('Routine valida cada serie cargada: peso no negativo y reps enteras', async () => {
+  const conSeries = (seriesHechas) => new Routine({
+    usuario: new mongoose.Types.ObjectId(),
+    dias: [{ nombre: 'Día A', plantilla: 'x', ejercicios: [{ orden: 1, nombre: 'Sentadilla', seriesHechas }] }],
+  });
+
+  await conSeries([{ pesoKg: 60, reps: 8 }, { pesoKg: 62.5 }]).validate();
+  await assert.rejects(conSeries([{ pesoKg: -1, reps: 8 }]).validate());
+  await assert.rejects(conSeries([{ pesoKg: 60, reps: 7.5 }]).validate());
+});
+
 test('User rechaza objetivos no admitidos', async () => {
   const user = new User({
     name: 'Ana',

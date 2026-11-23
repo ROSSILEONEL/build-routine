@@ -50,7 +50,7 @@ describe('PUT /api/rutina', () => {
     assert.deepEqual(dias.map((d) => d.plantilla), codigos);
     assert.equal(dias[0].nombre, repos.datos.plantillas.find((p) => p.codigo === codigos[0]).nombre);
     assert.ok(dias.every((d) => d.id && d.ejercicios.length > 0));
-    assert.ok(dias.flatMap((d) => d.ejercicios).every((e) => e.id && e.completado === false && e.pesoKg === null));
+    assert.ok(dias.flatMap((d) => d.ejercicios).every((e) => e.id && e.completado === false && e.seriesHechas.length === 0));
 
     // Queda guardada: el GET devuelve lo mismo.
     const guardada = await conToken(request(app).get('/api/rutina')).expect(200);
@@ -96,28 +96,43 @@ describe('PATCH /api/rutina/ejercicios/:id', () => {
 
   const patch = (id, body, t) => conToken(request(app).patch(`/api/rutina/ejercicios/${id}`).send(body), t);
 
-  test('marca completado y guarda el peso', async () => {
-    const res = await patch(ejercicioId, { completado: true, pesoKg: 42.5 }).expect(200);
+  test('marca completado y guarda peso y reps de cada serie', async () => {
+    const seriesHechas = [{ pesoKg: 40, reps: 12 }, { pesoKg: 42.5, reps: 10 }, { pesoKg: 45, reps: 8 }];
+    const res = await patch(ejercicioId, { completado: true, seriesHechas }).expect(200);
     assert.equal(res.body.ejercicio.completado, true);
-    assert.equal(res.body.ejercicio.pesoKg, 42.5);
+    assert.deepEqual(res.body.ejercicio.seriesHechas, seriesHechas);
 
     const { body } = await conToken(request(app).get('/api/rutina')).expect(200);
     const guardado = body.rutina.dias[0].ejercicios[0];
     assert.equal(guardado.completado, true);
-    assert.equal(guardado.pesoKg, 42.5);
+    assert.deepEqual(guardado.seriesHechas, seriesHechas);
   });
 
-  test('pesoKg: null borra el peso', async () => {
-    await patch(ejercicioId, { pesoKg: 30 }).expect(200);
-    const res = await patch(ejercicioId, { pesoKg: null }).expect(200);
-    assert.equal(res.body.ejercicio.pesoKg, null);
+  test('cada serie puede tener solo peso o solo reps; las vacías del final se descartan', async () => {
+    const res = await patch(ejercicioId, {
+      seriesHechas: [{ pesoKg: 30 }, { pesoKg: null, reps: null }, { reps: 10 }, { pesoKg: null, reps: null }, {}],
+    }).expect(200);
+    assert.deepEqual(res.body.ejercicio.seriesHechas, [
+      { pesoKg: 30, reps: null },
+      { pesoKg: null, reps: null }, // la del medio queda, para no correr el orden
+      { pesoKg: null, reps: 10 },
+    ]);
+    const vacia = await patch(ejercicioId, { seriesHechas: [] }).expect(200);
+    assert.deepEqual(vacia.body.ejercicio.seriesHechas, []);
   });
 
   test('rechaza valores inválidos', async () => {
     await patch(ejercicioId, {}).expect(400);
     await patch(ejercicioId, { completado: 'si' }).expect(400);
-    await patch(ejercicioId, { pesoKg: -5 }).expect(400);
-    await patch(ejercicioId, { pesoKg: '40' }).expect(400);
+    await patch(ejercicioId, { seriesHechas: 'muchas' }).expect(400);
+    await patch(ejercicioId, { seriesHechas: [42] }).expect(400);
+    await patch(ejercicioId, { seriesHechas: [{ pesoKg: -5 }] }).expect(400);
+    await patch(ejercicioId, { seriesHechas: [{ pesoKg: '40' }] }).expect(400);
+    await patch(ejercicioId, { seriesHechas: [{ reps: 0 }] }).expect(400);
+    await patch(ejercicioId, { seriesHechas: [{ reps: 7.5 }] }).expect(400);
+    await patch(ejercicioId, { seriesHechas: Array.from({ length: 21 }, () => ({ pesoKg: 10 })) }).expect(400);
+    // El formato anterior (un solo peso para todo el ejercicio) ya no se acepta.
+    await patch(ejercicioId, { pesoKg: 40 }).expect(400);
   });
 
   test('no se puede tocar un ejercicio de la rutina de otro usuario', async () => {
