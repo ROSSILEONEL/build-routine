@@ -82,6 +82,11 @@ export function guardarMiRutina(codigos) {
 }
 
 // cambios: { completado?, seriesHechas?: [{ pesoKg, reps }] } → { ejercicio }
+// Cambia un ejercicio de la rutina por otro del catálogo (codigo de la ficha) → { ejercicio }
+export function reemplazarEjercicio(id, codigo) {
+  return pedir(`/rutina/ejercicios/${encodeURIComponent(id)}/reemplazar`, { method: 'POST', body: { ejercicio: codigo } });
+}
+
 export function actualizarEjercicio(id, cambios) {
   return pedir(`/rutina/ejercicios/${encodeURIComponent(id)}`, { method: 'PATCH', body: cambios });
 }

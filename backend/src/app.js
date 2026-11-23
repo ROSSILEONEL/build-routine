@@ -26,7 +26,7 @@ export function createApp({ plantillas, ejercicios, usuarios, rutinas, seguimien
 
   app.use('/api/auth', authRouter(usuarios, jwtSecret));
   app.use('/api/perfil', perfilRouter(usuarios, jwtSecret));
-  app.use('/api/rutina', rutinaRouter({ rutinas, plantillas, seguimientos }, jwtSecret));
+  app.use('/api/rutina', rutinaRouter({ rutinas, plantillas, seguimientos, ejercicios }, jwtSecret));
   app.use('/api/seguimiento', seguimientoRouter(seguimientos, jwtSecret));
   app.use('/api/plantillas', plantillasRouter(plantillas));
   app.use('/api/ejercicios', ejerciciosRouter(ejercicios));

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  actualizarEjercicio, iniciarSesion, obtenerMiRutina, obtenerUsuarioActual, registrar, sesion, terminarSesion,
+  actualizarEjercicio, iniciarSesion, reemplazarEjercicio, obtenerMiRutina, obtenerUsuarioActual, registrar, sesion, terminarSesion,
 } from './api.js';
+import CambiarEjercicio from './components/CambiarEjercicio.jsx';
 import ElegirRutina from './components/ElegirRutina.jsx';
 import { FichaModal } from './components/FichaEjercicio.jsx';
 import TemporizadorDescanso, { prepararSonido } from './components/TemporizadorDescanso.jsx';
@@ -112,6 +113,8 @@ function App() {
   const [technique, setTechnique] = useState(null);
   // Descanso en curso: { id, terminaEn, total, ejercicio, serie, series } o null.
   const [rest, setRest] = useState(null);
+  // Id del ejercicio de la rutina que se está por cambiar (pop-up "Cambiar ejercicio") o null.
+  const [swappingId, setSwappingId] = useState(null);
   // Al abrir la app, si hay un token guardado lo validamos con el backend antes de mostrar nada.
   const [checkingSession, setCheckingSession] = useState(() => Boolean(sesion.token()));
   const [authMode, setAuthMode] = useState('login');
@@ -312,6 +315,28 @@ function App() {
       const restante = (terminaEn - Date.now()) / 1000;
       return { ...actual, terminaEn, total: Math.max(actual.total, Math.ceil(restante)) };
     });
+  }
+
+  // Cambia el ejercicio por otro del catálogo. No es optimista: esperamos al servidor (que borra las series
+  // cargadas) y recién ahí actualizamos. Si falla, el error lo muestra el pop-up, que queda abierto.
+  async function swapExercise(exercise, codigo) {
+    try {
+      const { ejercicio } = await reemplazarEjercicio(exercise.id, codigo);
+      setRutina((actual) => actual && withExercise(actual, exercise.id, ejercicio));
+      setFieldDrafts((drafts) => Object.fromEntries(
+        Object.entries(drafts).filter(([key]) => !key.startsWith(`${exercise.id}:`)),
+      ));
+      setRequestedRows(({ [exercise.id]: _descartado, ...resto }) => resto);
+      setSwappingId(null);
+      setNotice(`Cambiaste ${exercise.nombre} por ${ejercicio.nombre}.`);
+    } catch (error) {
+      if (error.status === 401) {
+        setSwappingId(null);
+        handleApiError(error);
+        return;
+      }
+      throw error;
+    }
   }
 
   // Cuántas series del ejercicio ya tienen reps: el botón de descanso manual arranca "después de esa".
@@ -579,31 +604,9 @@ function App() {
                             <span className="exercise-index">EJERCICIO {String(index + 1).padStart(2, '0')}</span>
                             <h4>{exercise.nombre}</h4>
                             <p>{exerciseDetail(exercise)}</p>
-                            <div className="exercise-actions">
-                              {exercise.ejercicioId && (
-                                <button
-                                  className="technique-button"
-                                  type="button"
-                                  onClick={() => setTechnique({ codigo: exercise.ejercicioId, nombre: exercise.nombre })}
-                                  aria-label={`Cómo se hace ${exercise.nombre}`}
-                                  aria-haspopup="dialog"
-                                >
-                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
-                                  Cómo se hace
-                                </button>
-                              )}
-                              <button
-                                className="technique-button"
-                                type="button"
-                                onClick={() => startRest(exercise, Math.max(1, doneSeries(exercise)), filas)}
-                                aria-label={`Iniciar descanso de ${exercise.nombre}`}
-                              >
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                  <path d="M12 7v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 2h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                                </svg>
-                                Descanso
-                              </button>
-                            </div>
+                            {exercise.reemplazaA && (
+                              <p className="exercise-swapped">En lugar de {exercise.reemplazaA.nombre}</p>
+                            )}
                             {(resumen?.rmEstimado || resumen?.volumenKg) && (
                               <p className="exercise-rm">
                                 {[
@@ -612,6 +615,44 @@ function App() {
                                 ].filter(Boolean).join(' · ')}
                               </p>
                             )}
+                          </div>
+                          <div className="exercise-actions">
+                            {exercise.ejercicioId && (
+                              <button
+                                className="technique-button"
+                                type="button"
+                                onClick={() => setTechnique({ codigo: exercise.ejercicioId, nombre: exercise.nombre })}
+                                aria-label={`Cómo se hace ${exercise.nombre}`}
+                                aria-haspopup="dialog"
+                              >
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
+                                <span className="label-long">Cómo se hace</span>
+                                <span className="label-short">Técnica</span>
+                              </button>
+                            )}
+                            <button
+                              className="technique-button"
+                              type="button"
+                              onClick={() => startRest(exercise, Math.max(1, doneSeries(exercise)), filas)}
+                              aria-label={`Iniciar descanso de ${exercise.nombre}`}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 7v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 2h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                              </svg>
+                              Descanso
+                            </button>
+                            <button
+                              className="technique-button"
+                              type="button"
+                              onClick={() => setSwappingId(exercise.id)}
+                              aria-label={`Cambiar ${exercise.nombre} por otro ejercicio`}
+                              aria-haspopup="dialog"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                              Cambiar
+                            </button>
                           </div>
                           <div className="series-log" role="group" aria-label={`Series de ${exercise.nombre}`}>
                             <div className="series-head" aria-hidden="true">
@@ -683,6 +724,14 @@ function App() {
           )}
         </section>
         <TemporizadorDescanso descanso={rest} onAjustar={adjustRest} onCerrar={() => setRest(null)} />
+        {swappingId && allExercises.some((ej) => ej.id === swappingId) && (
+          <CambiarEjercicio
+            key={swappingId}
+            ejercicio={allExercises.find((ej) => ej.id === swappingId)}
+            onElegir={(codigo) => swapExercise(allExercises.find((ej) => ej.id === swappingId), codigo)}
+            onClose={() => setSwappingId(null)}
+          />
+        )}
         {technique && (
           <FichaModal
             key={technique.codigo}

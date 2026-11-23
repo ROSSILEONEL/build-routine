@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { obtenerEjercicio } from '../api.js';
+import Dialogo from './Dialogo.jsx';
 
 // Animación + tips de técnica de un ejercicio. La usan el catálogo (Grupos) y el pop-up de la rutina.
 export function FichaEjercicio({ ficha }) {
@@ -36,19 +37,10 @@ export function FichaEjercicio({ ficha }) {
 const fichasCargadas = new Map();
 
 // Pop-up con la técnica de un ejercicio, para verla sin salir de la sesión.
-// Usa <dialog> nativo: Esc lo cierra, el foco queda adentro y vuelve al botón que lo abrió.
 export function FichaModal({ codigo, nombre, onClose }) {
-  const dialogRef = useRef(null);
   const [estado, setEstado] = useState(() => (
     fichasCargadas.has(codigo) ? { ficha: fichasCargadas.get(codigo) } : { cargando: true }
   ));
-
-  // Sin cleanup a propósito: cerrar acá dispararía onClose (y en modo estricto de React, el pop-up
-  // se cerraría apenas abre). Al desmontarse, el <dialog> sale del DOM y deja de mostrarse solo.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog.open) dialog.showModal();
-  }, []);
 
   useEffect(() => {
     if (fichasCargadas.has(codigo)) return undefined;
@@ -65,33 +57,10 @@ export function FichaModal({ codigo, nombre, onClose }) {
   }, [codigo]);
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="ficha-modal"
-      aria-labelledby="ficha-modal-titulo"
-      onClose={onClose}
-      // Tocar afuera (el fondo oscuro) también cierra: el click cae en el <dialog> mismo, no en su contenido.
-      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
-    >
-      <div className="ficha-modal-cuerpo">
-        <div className="ficha-modal-head">
-          <div>
-            <span className="workout-kicker">CÓMO SE HACE</span>
-            <h3 id="ficha-modal-titulo">{estado.ficha?.nombre ?? nombre}</h3>
-          </div>
-          <button
-            type="button"
-            className="ficha-modal-cerrar"
-            onClick={() => dialogRef.current.close()}
-            aria-label="Cerrar"
-          >
-            ✕
-          </button>
-        </div>
-        {estado.cargando && <p className="ficha-modal-estado" role="status">Cargando la técnica…</p>}
-        {estado.error && <p className="ficha-modal-estado" role="alert">No se pudo cargar la técnica: {estado.error}</p>}
-        {estado.ficha && <FichaEjercicio ficha={estado.ficha} />}
-      </div>
-    </dialog>
+    <Dialogo kicker="CÓMO SE HACE" titulo={estado.ficha?.nombre ?? nombre} onClose={onClose}>
+      {estado.cargando && <p className="ficha-modal-estado" role="status">Cargando la técnica…</p>}
+      {estado.error && <p className="ficha-modal-estado" role="alert">No se pudo cargar la técnica: {estado.error}</p>}
+      {estado.ficha && <FichaEjercicio ficha={estado.ficha} />}
+    </Dialogo>
   );
 }

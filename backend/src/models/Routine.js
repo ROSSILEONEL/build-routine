@@ -32,6 +32,14 @@ const ejercicioSchema = new mongoose.Schema({
   repeticiones: { type: String, default: null },
   descanso: { type: String, default: null },
   completado: { type: Boolean, default: false },
+  // Si el usuario cambió el ejercicio del plan por otro, el que venía en la plantilla (para poder volver).
+  reemplazaA: {
+    type: new mongoose.Schema(
+      { nombre: { type: String, required: true, trim: true }, ejercicioId: { type: String, default: null } },
+      { _id: false }
+    ),
+    default: null,
+  },
   // Lo que hizo en cada serie, en orden (para volumen y 1RM). Puede tener más o menos series que las del plan.
   seriesHechas: {
     type: [serieHechaSchema],

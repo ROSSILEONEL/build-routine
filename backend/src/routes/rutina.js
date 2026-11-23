@@ -68,7 +68,7 @@ function leerCambios(body) {
 
 // Todas las rutas son del usuario logueado: el id sale del token, nunca de la URL.
 // Así nadie puede leer ni tocar la rutina de otro cambiando un id.
-export function rutinaRouter({ rutinas, plantillas, seguimientos }, secreto) {
+export function rutinaRouter({ rutinas, plantillas, seguimientos, ejercicios }, secreto) {
   const router = Router();
   router.use(requiereAuth(secreto));
 
@@ -97,6 +97,36 @@ export function rutinaRouter({ rutinas, plantillas, seguimientos }, secreto) {
     const cambios = leerCambios(request.body ?? {});
     const ejercicio = await rutinas.actualizarEjercicio(request.usuarioId, request.params.id, cambios);
     if (!ejercicio) throw new ErrorHttp(404, 'Ese ejercicio no está en tu rutina');
+    response.json({ ejercicio });
+  });
+
+  // POST /api/rutina/ejercicios/:id/reemplazar  { ejercicio: 'codigo-de-la-ficha' }
+  // Cambia el ejercicio por otro del catálogo (la máquina está ocupada, molesta una lesión...).
+  // Se mantiene el plan (series, reps, descanso) y se empieza de cero con las series cargadas,
+  // porque el peso de otro ejercicio no sirve de referencia. Se recuerda el original para poder volver.
+  router.post('/ejercicios/:id/reemplazar', async (request, response) => {
+    const { ejercicio: codigo } = request.body ?? {};
+    if (typeof codigo !== 'string' || !codigo.trim()) {
+      throw new ErrorHttp(400, 'Mandá el código del ejercicio nuevo: { "ejercicio": "codigo" }');
+    }
+    const ficha = await ejercicios.buscar(codigo.trim());
+    if (!ficha) throw new ErrorHttp(400, `No existe el ejercicio "${codigo.trim()}" en el catálogo`);
+
+    const rutina = await rutinas.buscarDeUsuario(request.usuarioId);
+    const actual = rutina?.dias.flatMap((dia) => dia.ejercicios).find((e) => e.id === request.params.id);
+    if (!actual) throw new ErrorHttp(404, 'Ese ejercicio no está en tu rutina');
+    if (actual.ejercicioId === ficha.codigo) return response.json({ ejercicio: actual });
+
+    const original = actual.reemplazaA ?? { nombre: actual.nombre, ejercicioId: actual.ejercicioId ?? null };
+    const vuelveAlOriginal = original.ejercicioId === ficha.codigo;
+    const ejercicio = await rutinas.actualizarEjercicio(request.usuarioId, actual.id, {
+      // Al volver al original recupera su nombre del plan (puede no ser igual al de la ficha).
+      nombre: vuelveAlOriginal ? original.nombre : ficha.nombre,
+      ejercicioId: ficha.codigo,
+      reemplazaA: vuelveAlOriginal ? null : original,
+      completado: false,
+      seriesHechas: [],
+    });
     response.json({ ejercicio });
   });
 

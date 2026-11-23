@@ -2859,3 +2859,214 @@ a.user-name:hover {
     transition: none;
   }
 }
+
+/* ---------- Cambiar un ejercicio de la rutina ---------- */
+
+.exercise-swapped {
+  margin-top: 4px !important;
+  color: var(--muted) !important;
+  font-size: 9px;
+  font-style: italic;
+}
+
+.swap-help {
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.swap-help strong {
+  color: #f2c9c4;
+  font-weight: 600;
+}
+
+.swap-original {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px dashed #4b5f3a;
+  border-radius: 10px;
+  background: var(--accent-dark);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.swap-original span {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.swap-original strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.swap-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swap-chip {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swap-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #1a2413;
+}
+
+.swap-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swap-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.swap-list button:hover:not(:disabled),
+.swap-original:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.swap-list button:disabled,
+.swap-original:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.swap-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.swap-muscle {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.swap-muscle em {
+  color: var(--accent);
+  font-style: normal;
+}
+
+.swap-go {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.swap-error {
+  color: var(--danger) !important;
+}
+
+.swap-chip:focus-visible,
+.swap-list button:focus-visible,
+.swap-original:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .exercise-swapped {
+    font-size: 12px;
+  }
+
+  .swap-chip {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .swap-help,
+  .swap-name {
+    font-size: 14px;
+  }
+
+  .swap-muscle,
+  .swap-original span {
+    font-size: 12px;
+  }
+
+  .swap-list button {
+    min-height: 56px;
+  }
+}
+
+/* Botones del ejercicio (Cómo se hace · Descanso · Cambiar): en su propia fila de la tarjeta.
+   En compu, alineados con el nombre; en celular, a todo el ancho y en tres columnas iguales. */
+.exercise-actions {
+  grid-column: 3 / -1;
+  margin-top: -4px;
+}
+
+.exercise-actions .technique-button {
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .exercise-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .exercise-actions .technique-button {
+    justify-content: center;
+    padding: 0 6px;
+  }
+}
+
+/* En celular, "Cómo se hace" se muestra como "Técnica" para que entren los tres botones en una fila
+   (el nombre accesible del botón sigue siendo "Cómo se hace …"). */
+.label-short {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .exercise-actions .label-long {
+    display: none;
+  }
+
+  .exercise-actions .label-short {
+    display: inline;
+  }
+
+  .exercise-actions .technique-button {
+    white-space: nowrap;
+  }
+}
