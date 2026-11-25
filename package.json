@@ -7,6 +7,7 @@
     "start": "npm --prefix frontend run build && npm --prefix backend start",
     "dev": "node scripts/dev.mjs",
     "test": "npm --prefix backend test && npm --prefix frontend test",
-    "reset-password": "npm --prefix backend run reset-password --"
+    "reset-password": "npm --prefix backend run reset-password --",
+    "hacer-admin": "npm --prefix backend run hacer-admin --"
   }
 }

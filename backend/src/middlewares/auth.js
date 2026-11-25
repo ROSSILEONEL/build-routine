@@ -23,3 +23,15 @@ export function requiereAuth(secreto) {
     next();
   };
 }
+
+// Protege una ruta de administración: además del token, la cuenta tiene que tener rol "admin".
+// El rol se lee de la base en cada pedido (no va en el token): si se le quita a alguien, deja de valer al instante.
+// Se usa después de requiereAuth. Express 5 manda al manejador de errores lo que tire un middleware async.
+export function requiereAdmin(usuarios) {
+  return async (request, _response, next) => {
+    const usuario = await usuarios.buscarPorId(request.usuarioId);
+    if (!usuario) throw new ErrorHttp(401, 'La cuenta ya no existe. Volvé a registrarte.');
+    if (usuario.rol !== 'admin') throw new ErrorHttp(403, 'Esta sección es solo para administradores');
+    next();
+  };
+}

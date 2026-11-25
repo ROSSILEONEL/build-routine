@@ -110,7 +110,9 @@ export function rutinaRouter({ rutinas, plantillas, seguimientos, ejercicios }, 
       throw new ErrorHttp(400, 'Mandá el código del ejercicio nuevo: { "ejercicio": "codigo" }');
     }
     const ficha = await ejercicios.buscar(codigo.trim());
-    if (!ficha) throw new ErrorHttp(400, `No existe el ejercicio "${codigo.trim()}" en el catálogo`);
+    if (!ficha || ficha.activo === false) {
+      throw new ErrorHttp(400, `No existe el ejercicio "${codigo.trim()}" en el catálogo`);
+    }
 
     const rutina = await rutinas.buscarDeUsuario(request.usuarioId);
     const actual = rutina?.dias.flatMap((dia) => dia.ejercicios).find((e) => e.id === request.params.id);

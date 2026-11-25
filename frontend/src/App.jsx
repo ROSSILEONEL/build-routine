@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   actualizarEjercicio, iniciarSesion, reemplazarEjercicio, obtenerMiRutina, obtenerUsuarioActual, registrar, sesion, terminarSesion,
 } from './api.js';
+import AdminEjercicios from './components/AdminEjercicios.jsx';
 import CambiarEjercicio from './components/CambiarEjercicio.jsx';
 import ElegirRutina from './components/ElegirRutina.jsx';
 import { FichaModal } from './components/FichaEjercicio.jsx';
@@ -80,23 +81,26 @@ const MOBILE_SECTIONS = [
   { id: 'grupos', label: 'Grupos', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   { id: 'perfil', label: 'Perfil', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0' },
 ];
+// Solo para cuentas admin: el panel del catálogo de ejercicios.
+const ADMIN_SECTION = { id: 'admin', label: 'Admin', icon: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4' };
+const sectionsFor = (user) => (user?.rol === 'admin' ? [...MOBILE_SECTIONS, ADMIN_SECTION] : MOBILE_SECTIONS);
 
 // La sección que se está viendo: la última cuyo título ya pasó el 40% de alto de la pantalla.
 // "inicio" es todo el <main> (siempre visible), así que es el valor por defecto, arriba de todo.
-function visibleSection() {
+function visibleSection(sections) {
   const corte = window.innerHeight * 0.4;
   let actual = 'inicio';
-  for (const { id } of MOBILE_SECTIONS.slice(1)) {
+  for (const { id } of sections.slice(1)) {
     const seccion = document.getElementById(id);
     if (seccion && seccion.getBoundingClientRect().top <= corte) actual = id;
   }
   return actual;
 }
 
-function BottomNav({ active, onSelect }) {
+function BottomNav({ sections, active, onSelect }) {
   return (
     <nav className="bottom-nav" aria-label="Navegación principal">
-      {MOBILE_SECTIONS.map((section) => (
+      {sections.map((section) => (
         <a
           key={section.id}
           href={`#${section.id}`}
@@ -197,7 +201,8 @@ function App() {
   // React no vuelve a renderizar.
   useEffect(() => {
     if (!user) return undefined;
-    const medir = () => setActiveSection(visibleSection());
+    const sections = sectionsFor(user);
+    const medir = () => setActiveSection(visibleSection(sections));
     medir();
     window.addEventListener('scroll', medir, { passive: true });
     window.addEventListener('resize', medir);
@@ -206,7 +211,7 @@ function App() {
       window.removeEventListener('resize', medir);
     };
     // Se vuelve a medir cuando aparece la rutina (y con ella Progreso), que cambia dónde cae cada sección.
-  }, [user, rutina !== undefined]);
+  }, [user, user?.rol, rutina !== undefined]);
 
   // Cada vez que entra un usuario (o se pide reintentar), traemos su rutina.
   useEffect(() => {
@@ -508,6 +513,7 @@ function App() {
           <a href="#progreso">Progreso</a>
           <a href="#grupos">Grupos</a>
           <a href="#perfil">Perfil</a>
+          {user.rol === 'admin' && <a href="#admin">Admin</a>}
         </nav>
         <div className="user-menu">
           <span className="user-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
@@ -515,7 +521,7 @@ function App() {
           <button className="logout-button" type="button" onClick={handleLogout}>Salir</button>
         </div>
       </header>
-      <BottomNav active={activeSection} onSelect={setActiveSection} />
+      <BottomNav sections={sectionsFor(user)} active={activeSection} onSelect={setActiveSection} />
 
       <main className="dashboard" id="inicio">
         <section className="welcome-section">
@@ -776,6 +782,7 @@ function App() {
           onActualizado={setUser}
           onError={(error) => error.status === 401 && handleApiError(error)}
         />
+        {user.rol === 'admin' && <AdminEjercicios onError={(error) => error.status === 401 && handleApiError(error)} />}
         <footer className="dashboard-footer">BUILD ROUTINE <span>·</span> PROGRESÁ A TU MANERA</footer>
       </main>
     </div>

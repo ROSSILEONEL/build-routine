@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 
 export const OBJETIVOS = ['strength', 'muscle', 'lose', 'wellness'];
+// admin: puede editar el catálogo de ejercicios. Se asigna con `npm run hacer-admin -- correo`, nunca desde la API.
+export const ROLES = ['alumno', 'admin'];
 
 const userSchema = new mongoose.Schema(
   {
@@ -19,6 +21,7 @@ const userSchema = new mongoose.Schema(
       enum: OBJETIVOS,
       required: true,
     },
+    rol: { type: String, enum: ROLES, default: 'alumno' },
     passwordHash: { type: String, required: true, select: false },
   },
   { timestamps: true }

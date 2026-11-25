@@ -10,6 +10,8 @@ import { ejerciciosRepo, plantillasRepo, rutinasRepo, seguimientosRepo, usuarios
 const port = process.env.PORT || 3000;
 // El frontend compilado (npm run build en frontend/). Si existe, este mismo servidor sirve la app.
 const FRONTEND_DIST = fileURLToPath(new URL('../../frontend/dist', import.meta.url));
+// Videos de ejercicios subidos desde el panel de admin (no van al repositorio: ver .gitignore).
+const MEDIOS_DIR = fileURLToPath(new URL('../uploads', import.meta.url));
 
 try {
   const jwtSecret = process.env.JWT_SECRET;
@@ -27,6 +29,7 @@ try {
     jwtSecret,
     dbConectada: () => mongoose.connection.readyState === 1,
     frontendDir: existsSync(path.join(FRONTEND_DIST, 'index.html')) ? FRONTEND_DIST : null,
+    mediosDir: MEDIOS_DIR,
   });
   app.listen(port, () => {
     console.log(`Servidor listo: http://localhost:${port}`);

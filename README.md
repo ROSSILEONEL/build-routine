@@ -30,5 +30,11 @@ y abrí **http://localhost:3000**. Compila la app y la sirve junto con la API en
 | `npm run dev` | Desarrollo: backend con recarga + Vite en http://localhost:5173, en una sola terminal. |
 | `npm test` | Tests del backend y del frontend. |
 | `npm run reset-password -- correo@ejemplo.com` | Si alguien se olvidó la contraseña: genera una temporal y la muestra una vez. Después se cambia desde Perfil → Contraseña. |
+| `npm run hacer-admin -- correo@ejemplo.com` | Le da a esa cuenta el panel **Admin** (catálogo de ejercicios: crear, editar, subir videos, desactivar). Con `--quitar` al final se lo saca. |
+
+Los ejercicios se editan desde el panel Admin: la base de datos manda. `npm run setup` (o `npm --prefix backend run seed`)
+solo agrega las fichas de `recursos/ejercicios.json` que falten; no pisa lo que cambiaste. Para volver todas las fichas
+del archivo a su versión original: `npm --prefix backend run seed -- --forzar`. Los videos subidos quedan en
+`backend/uploads/` (fuera de git: si cambiás de compu, copiá esa carpeta).
 
 Detalles de la API y del modelo de datos en [backend/README.md](backend/README.md).

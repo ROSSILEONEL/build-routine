@@ -18,9 +18,11 @@ export const sesion = {
   },
 };
 
-async function pedir(ruta, { method = 'GET', body, signal } = {}) {
+// archivo (opcional): un File que se manda tal cual en el cuerpo, con su tipo (p. ej. video/webm), en lugar de JSON.
+async function pedir(ruta, { method = 'GET', body, archivo, signal } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (archivo) headers['Content-Type'] = archivo.type;
   const token = sesion.token();
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -29,7 +31,7 @@ async function pedir(ruta, { method = 'GET', body, signal } = {}) {
     respuesta = await fetch(`/api${ruta}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: archivo ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal,
     });
   } catch (error) {
@@ -127,4 +129,30 @@ export function obtenerEjercicios(signal) {
 // Una ficha (tips, error común y animación) por su código, p. ej. "sentadilla-barra".
 export function obtenerEjercicio(codigo, signal) {
   return pedir(`/ejercicios/${encodeURIComponent(codigo)}`, { signal });
+}
+
+// --- Administración del catálogo (solo cuentas con rol "admin") ---
+
+// Todas las fichas, también las desactivadas.
+export function adminListarEjercicios(signal) {
+  return pedir('/admin/ejercicios', { signal });
+}
+
+// datos: { nombre, musculo, tips: [...], errorComun?, codigo? } → la ficha creada. 409 si el código ya existe.
+export function adminCrearEjercicio(datos) {
+  return pedir('/admin/ejercicios', { method: 'POST', body: datos });
+}
+
+// cambios: { nombre?, musculo?, tips?, errorComun?, activo? } → la ficha. El código no se cambia.
+export function adminActualizarEjercicio(codigo, cambios) {
+  return pedir(`/admin/ejercicios/${encodeURIComponent(codigo)}`, { method: 'PATCH', body: cambios });
+}
+
+// archivo: un File de video WebM o MP4 → la ficha con su nuevo "video".
+export function adminSubirVideo(codigo, archivo) {
+  return pedir(`/admin/ejercicios/${encodeURIComponent(codigo)}/video`, { method: 'PUT', archivo });
+}
+
+export function adminQuitarVideo(codigo) {
+  return pedir(`/admin/ejercicios/${encodeURIComponent(codigo)}/video`, { method: 'DELETE' });
 }

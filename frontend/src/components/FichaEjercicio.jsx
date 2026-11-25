@@ -36,6 +36,11 @@ export function FichaEjercicio({ ficha }) {
 // Las fichas no cambian mientras usás la app: guardamos las que ya pedimos para abrirlas al instante.
 const fichasCargadas = new Map();
 
+// El panel de admin la llama al editar una ficha, para que el pop-up muestre la versión nueva.
+export function olvidarFicha(codigo) {
+  fichasCargadas.delete(codigo);
+}
+
 // Pop-up con la técnica de un ejercicio, para verla sin salir de la sesión.
 export function FichaModal({ codigo, nombre, onClose }) {
   const [estado, setEstado] = useState(() => (

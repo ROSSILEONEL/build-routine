@@ -10,6 +10,8 @@
    `MONGODB_URI=mongodb://127.0.0.1:27017/build-routine`. Para Atlas, usa la URI
    `mongodb+srv://` que proporciona el panel del cluster.
 3. Carga el catálogo (rutinas y ejercicios) con `npm run seed`. Se puede repetir sin duplicar.
+   Las fichas de ejercicios que ya existen no se tocan (se editan desde el panel de admin); `npm run seed -- --forzar`
+   las vuelve a como están en `recursos/ejercicios.json`.
 4. Inicia el servidor con `npm start` (o `npm run dev` durante el desarrollo).
    Ejecuta el comando desde la carpeta `backend`. La app conecta primero con
    MongoDB y luego escucha en el puerto indicado por `PORT` (3000 por defecto).
@@ -62,8 +64,16 @@ subdocumentos permiten guardar checks mediante `diaId` y `ejercicioId`.
 | GET | `/api/seguimiento/resumen` | Con token. `?dias=7` (7, 30 o 90). Devuelve `sesiones`, `ejerciciosCompletados`, `volumenKg`, `progreso` (por ejercicio: primero, último y máximo peso, mejor 1RM estimado, volumen y la serie para graficar) e `historial` (últimas 10 sesiones, con su volumen). |
 | GET | `/api/plantillas` | Todas las rutinas del catálogo. Filtros opcionales: `nivel` (principiante, intermedio, avanzado), `categoria`, `sexo` (masculino, femenino, unisex). Pedir un sexo también trae las unisex. |
 | GET | `/api/plantillas/:codigo` | Una rutina, por ejemplo `/api/plantillas/hipertrofia-pectoral-avanzado`. 404 si no existe. |
-| GET | `/api/ejercicios` | Las fichas de ejercicios (tips, error común, video). |
-| GET | `/api/ejercicios/:codigo` | Una ficha, por ejemplo `/api/ejercicios/sentadilla-barra`. 404 si no existe. |
+| GET | `/api/ejercicios` | Las fichas de ejercicios activas (tips, error común, video). |
+| GET | `/api/ejercicios/:codigo` | Una ficha, por ejemplo `/api/ejercicios/sentadilla-barra`, también si está desactivada (una rutina vieja puede usarla). 404 si no existe. |
+| GET | `/api/admin/ejercicios` | Solo admin (401 sin sesión, 403 si la cuenta no es admin). Todas las fichas, con `activo`. |
+| POST | `/api/admin/ejercicios` | Solo admin. Cuerpo: `nombre`, `musculo`, `tips` (lista de 1 a 8), `errorComun` (opcional), `codigo` (opcional: si no viene sale del nombre; minúsculas, números y guiones). 201 con la ficha; 409 si el código ya existe. |
+| PATCH | `/api/admin/ejercicios/:codigo` | Solo admin. Cualquiera de `nombre`, `musculo`, `tips`, `errorComun`, `activo`. El código no se cambia. `activo: false` la saca de `/api/ejercicios` y de "Cambiar ejercicio", pero no se borra. |
+| PUT | `/api/admin/ejercicios/:codigo/video` | Solo admin. Cuerpo: el archivo de video tal cual, con `Content-Type: video/webm` o `video/mp4` (hasta 25 MB; se revisan los primeros bytes). Se guarda en `backend/uploads/ejercicios/` y se sirve en `/media/ejercicios/...`. Reemplazar borra el subido antes. 415 si no es video. |
+| DELETE | `/api/admin/ejercicios/:codigo/video` | Solo admin. Deja la ficha sin video. |
+
+El rol `admin` (campo `rol` de `User`: `alumno` o `admin`) solo se da con `npm run hacer-admin -- correo@ejemplo.com`;
+el registro y el perfil lo ignoran. Se lee de la base en cada pedido, así quitarlo vale al instante.
 
 Un filtro con un valor inválido responde 400 con los valores posibles. Los errores siempre vienen como `{ "error": "mensaje" }`.
 

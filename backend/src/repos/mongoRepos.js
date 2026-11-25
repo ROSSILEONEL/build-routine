@@ -33,8 +33,9 @@ export const plantillasRepo = {
 };
 
 // Lo que sale hacia las rutas: "id" como texto y nunca el hash, salvo que se pida para el login.
-function aUsuario({ _id, name, email, age, weight, goal, passwordHash }, conPassword = false) {
-  const usuario = { id: String(_id), name, email, age, weight, goal };
+function aUsuario({ _id, name, email, age, weight, goal, rol, passwordHash }, conPassword = false) {
+  // Las cuentas creadas antes de que existieran los roles no tienen el campo: son alumnos.
+  const usuario = { id: String(_id), name, email, age, weight, goal, rol: rol ?? 'alumno' };
   return conPassword ? { ...usuario, passwordHash } : usuario;
 }
 
@@ -138,11 +139,33 @@ export const seguimientosRepo = {
   },
 };
 
+// Las fichas cargadas antes de que existiera "activo" no tienen el campo: cuentan como activas.
+const conActivo = (ficha) => ficha && { ...ficha, activo: ficha.activo ?? true };
+
 export const ejerciciosRepo = {
-  listar() {
-    return Ejercicio.find().select(OCULTOS_EJERCICIO).sort({ codigo: 1 }).lean();
+  // soloActivos: lo que se ofrece para armar o cambiar rutinas. El panel de admin pide todas.
+  async listar({ soloActivos = false } = {}) {
+    const consulta = soloActivos ? { activo: { $ne: false } } : {};
+    const fichas = await Ejercicio.find(consulta).select(OCULTOS_EJERCICIO).sort({ codigo: 1 }).lean();
+    return fichas.map(conActivo);
   },
-  buscar(codigo) {
-    return Ejercicio.findOne({ codigo }).select(OCULTOS_EJERCICIO).lean();
+  async buscar(codigo) {
+    return conActivo(await Ejercicio.findOne({ codigo }).select(OCULTOS_EJERCICIO).lean());
+  },
+  async crear(datos) {
+    try {
+      const { _id, __v, createdAt, updatedAt, ...ficha } = (await Ejercicio.create(datos)).toObject();
+      return ficha;
+    } catch (error) {
+      if (error.code === 11000) throw new ErrorHttp(409, `Ya existe un ejercicio con el código "${datos.codigo}"`);
+      throw error;
+    }
+  },
+  // null si no existe. El código no se cambia nunca: las rutinas y el historial apuntan a él.
+  async actualizar(codigo, cambios) {
+    const ficha = await Ejercicio.findOneAndUpdate({ codigo }, cambios, { new: true, runValidators: true })
+      .select(OCULTOS_EJERCICIO)
+      .lean();
+    return conActivo(ficha);
   },
 };

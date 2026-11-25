@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { ErrorHttp } from '../../src/middlewares/errores.js';
 
 // Repositorios falsos para los tests: mismos datos que el seed, pero en memoria.
 // Imitan lo que devuelve mongoRepos.js (con "codigo" y sin "origen").
@@ -8,7 +9,7 @@ const leerJson = async (nombre) =>
 
 export async function crearReposEnMemoria() {
   const plantillas = (await leerJson('rutinas.json')).map(({ id, origen, ...resto }) => ({ codigo: id, ...resto }));
-  const ejercicios = (await leerJson('ejercicios.json')).map(({ id, ...resto }) => ({ codigo: id, ...resto }));
+  const ejercicios = (await leerJson('ejercicios.json')).map(({ id, ...resto }) => ({ codigo: id, activo: true, ...resto }));
 
   const cumple = (p, { nivel, categoria, sexo }) =>
     (!nivel || p.nivel === nivel)
@@ -73,7 +74,7 @@ export async function crearReposEnMemoria() {
     },
     usuarios: {
       crear: async (datos) => {
-        const usuario = { id: crypto.randomUUID(), ...datos };
+        const usuario = { id: crypto.randomUUID(), rol: 'alumno', ...datos };
         usuarios.set(usuario.email, usuario);
         return sinHash(usuario);
       },
@@ -98,8 +99,22 @@ export async function crearReposEnMemoria() {
       buscar: async (codigo) => plantillas.find((p) => p.codigo === codigo) ?? null,
     },
     ejercicios: {
-      listar: async () => ejercicios,
-      buscar: async (codigo) => ejercicios.find((e) => e.codigo === codigo) ?? null,
+      listar: async ({ soloActivos = false } = {}) => copia(ejercicios.filter((e) => !soloActivos || e.activo !== false)),
+      buscar: async (codigo) => copia(ejercicios.find((e) => e.codigo === codigo) ?? null),
+      crear: async (datos) => {
+        if (ejercicios.some((e) => e.codigo === datos.codigo)) {
+          throw new ErrorHttp(409, `Ya existe un ejercicio con el código "${datos.codigo}"`);
+        }
+        const ficha = { errorComun: '', video: null, fuente: null, activo: true, ...copia(datos) };
+        ejercicios.push(ficha);
+        return copia(ficha);
+      },
+      actualizar: async (codigo, cambios) => {
+        const ficha = ejercicios.find((e) => e.codigo === codigo);
+        if (!ficha) return null;
+        Object.assign(ficha, copia(cambios));
+        return copia(ficha);
+      },
     },
     datos: { plantillas, ejercicios },
   };

@@ -12,8 +12,12 @@ const ejercicioSchema = new mongoose.Schema(
       validate: [(v) => v.length > 0, 'El ejercicio necesita al menos un tip'],
     },
     errorComun: { type: String, default: '' },
-    video: { type: String, default: null }, // ruta pública del WebM, ej: /ejercicios/plancha.webm
+    // Ruta pública del video: /ejercicios/plancha.webm (vienen con el front) o /media/ejercicios/... (subidos desde el panel).
+    video: { type: String, default: null },
     fuente: { type: String, default: null }, // id en free-exercise-db
+    // Desactivado = ya no se ofrece para armar o cambiar rutinas, pero su ficha se sigue viendo
+    // (hay rutinas e historial que lo usan). Por eso no se borran.
+    activo: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

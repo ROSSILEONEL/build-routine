@@ -6,6 +6,11 @@ import Dialogo from './Dialogo.jsx';
 // El catálogo de fichas no cambia mientras usás la app: lo pedimos una vez.
 let catalogo = null;
 
+// El panel de admin la llama al cambiar el catálogo, para que la próxima vez se vuelva a pedir.
+export function olvidarCatalogo() {
+  catalogo = null;
+}
+
 // Pop-up para cambiar un ejercicio de la rutina por otro del catálogo
 // (la máquina está ocupada, molesta una lesión...). Propone primero los del mismo grupo muscular.
 // onElegir(codigo) devuelve una promesa: el pop-up espera la respuesta y muestra el error si falla.
