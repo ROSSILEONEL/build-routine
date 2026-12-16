@@ -1703,7 +1703,7 @@ select:focus-visible {
     left: 0;
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column; /* 5 secciones, 6 si la cuenta es admin */
+    grid-auto-flow: column; /* 6 secciones, 7 si la cuenta es admin */
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid rgb(49 61 54 / 80%);
     background: rgb(13 17 16 / 94%);

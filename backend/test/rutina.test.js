@@ -3,7 +3,7 @@ import test, { beforeEach, describe } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import Routine from '../src/models/Routine.js';
-import { armarDias } from '../src/routes/rutina.js';
+import { armarDias } from '../src/services/dias.js';
 import { crearReposEnMemoria } from './helpers/memoriaRepos.js';
 
 const SECRETO = 'secreto-de-test-con-mas-de-32-caracteres';

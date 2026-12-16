@@ -3,6 +3,18 @@
 Rutinas de entrenamiento con registro de peso y reps por serie, temporizador de descanso, técnica de cada
 ejercicio, cambio de ejercicios y progreso (volumen y 1RM estimado).
 
+## Probarla online
+
+**https://rossileonel.github.io/build-routine/** · el desafío de hoy directo: [?desafio](https://rossileonel.github.io/build-routine/?desafio)
+
+Es la misma app sin servidor: no pide cuenta y los datos quedan en el navegador de cada uno. Se publica sola con cada
+push a `main` (`.github/workflows/deploy.yml`). Para verla en tu compu: `npm --prefix frontend run dev:online`.
+
+## Desafío del día
+
+Un sobre por día con una carta: una serie o una superserie, la misma para todos. El mazo está en
+`frontend/src/desafio/desafios.js`; las cartas abiertas, las cumplidas y la racha se guardan en el navegador.
+
 ## Usarla en tu compu
 
 Necesitás Node.js y MongoDB corriendo (en Windows queda como servicio y arranca solo con la compu).

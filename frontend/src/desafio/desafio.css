@@ -1,0 +1,399 @@
+/* Desafío del día: la pantalla del sobre, la carta y la sección del inicio. */
+
+@property --hondo { syntax: '<color>'; inherits: true; initial-value: #14301f; }
+@property --x { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+@property --y { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+
+.sin-scroll { overflow: hidden; }
+
+.desafio,
+.desafio-seccion {
+  --luz: #c1f36b;
+  --tinta: #10170c;
+}
+
+.desafio {
+  --hondo: #14301f;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: radial-gradient(ellipse 90% 60% at 50% 46%, var(--hondo), transparent 75%), #060908;
+  color: #f3f5f4;
+  color-scheme: dark;
+  transition: --hondo 700ms 500ms ease;
+}
+
+/* El color del fondo cambia con la explosión: es la primera pista de qué carta tocó. */
+.desafio:is([data-fase='estallido'], [data-fase='dorso'], [data-fase='girando'], [data-fase='revelada']) {
+  --hondo: #28602c;
+}
+
+.desafio[data-tipo='superserie']:is([data-fase='estallido'], [data-fase='dorso'], [data-fase='girando'], [data-fase='revelada']) {
+  --luz: #ff9d4d;
+  --hondo: #6b1546;
+  --tinta: #241003;
+}
+
+.desafio[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  animation: desafio-entra 260ms ease;
+}
+
+@keyframes desafio-entra { from { opacity: 0; } }
+
+.desafio-fondo {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.desafio-fondo:active { cursor: grabbing; }
+.desafio-fondo canvas { position: absolute; inset: 0; display: block; }
+
+/* Con la carta a la vista, el canvas (confeti) pasa adelante y deja de recibir toques. */
+.desafio[data-fase='revelada'] .desafio-fondo {
+  z-index: 3;
+  pointer-events: none;
+}
+
+.desafio-cabeza {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  min-height: 72px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: calc(14px + env(safe-area-inset-top)) clamp(18px, 4vw, 40px) 0;
+  pointer-events: none;
+}
+
+.desafio-cabeza h2 {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 36px;
+}
+
+.desafio-cabeza p { margin: -4px 0 0; color: var(--luz); font-size: 13px; }
+
+.desafio-cerrar {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+  cursor: pointer;
+  font-size: 15px;
+  pointer-events: auto;
+}
+
+.desafio-cerrar:hover { background: rgb(255 255 255 / 18%); }
+
+.desafio-marco {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  min-height: 0;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+.desafio-marco > * { pointer-events: auto; }
+.desafio-sobre-quieto { max-width: 80cqw; max-height: 86cqh; }
+
+.desafio-pie {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  min-height: 156px;
+  align-content: start;
+  justify-items: center;
+  gap: 8px;
+  padding: 4px 20px calc(10px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.desafio-pie button { pointer-events: auto; }
+
+.desafio-ayuda {
+  min-height: 22px;
+  margin: 0;
+  color: #d5ddd7;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.desafio-boton {
+  min-width: 190px;
+  min-height: 50px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 25px;
+  background: var(--luz);
+  color: var(--tinta);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  transition: opacity 200ms ease, transform 150ms ease, filter 150ms ease;
+}
+
+.desafio-boton:hover { filter: brightness(1.1); }
+.desafio-boton:active { transform: scale(0.97); }
+.desafio-boton:disabled { opacity: 0; }
+
+.desafio-boton[aria-pressed='true'],
+.desafio-boton-2 {
+  border-color: rgb(255 255 255 / 24%);
+  background: rgb(20 26 23 / 80%);
+  color: #fff;
+}
+
+.desafio-boton[aria-pressed='true'] { border-color: var(--luz); color: var(--luz); }
+
+.desafio-botones { display: flex; justify-content: center; gap: 10px; }
+
+.desafio-repetir {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #c3ccc6;
+  cursor: pointer;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.desafio button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* ---------- La carta ---------- */
+
+.carta-lugar {
+  --ancho: min(360px, 88cqw, 67cqh);
+  width: var(--ancho);
+  height: calc(var(--ancho) * 1.45);
+  perspective: 1100px;
+}
+
+.carta {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fff8, transparent 30% 70%, #fff6), var(--luz);
+  box-shadow: 0 0 60px color-mix(in srgb, var(--luz) 45%, transparent), 0 24px 50px rgb(0 0 0 / 55%);
+  font-size: calc(var(--ancho) / 25);
+  animation: carta-flota 6s ease-in-out infinite;
+}
+
+.carta.tocada {
+  animation: none;
+  transform: rotateX(calc((0.5 - var(--y)) * 16deg)) rotateY(calc((var(--x) - 0.5) * 20deg));
+}
+
+@keyframes carta-flota {
+  0%, 100% { --x: 0.2; --y: 0.25; transform: rotateX(4deg) rotateY(-7deg); }
+  50% { --x: 0.8; --y: 0.7; transform: rotateX(-3deg) rotateY(7deg); }
+}
+
+.carta.carta-entra { animation: carta-entra 800ms cubic-bezier(0.16, 1.3, 0.4, 1) both; }
+
+@keyframes carta-entra {
+  from { transform: rotateY(-90deg) scale(0.92); filter: brightness(2.4); }
+  to { transform: rotateX(4deg) rotateY(-7deg); filter: none; }
+}
+
+.carta-cuerpo {
+  position: absolute;
+  inset: 0.65em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 0.75em;
+  border-radius: 14px;
+  background: linear-gradient(165deg, var(--hondo), #0a0f0d 62%);
+}
+
+.carta-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
+
+.carta-cabeza h3 {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.6em;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.carta-tipo {
+  flex: none;
+  padding: 0.3em 0.7em;
+  border-radius: 1em;
+  background: var(--luz);
+  color: var(--tinta);
+  font-size: 0.86em;
+  font-weight: 700;
+}
+
+.carta-arte {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  overflow: hidden;
+  border: 2px solid var(--luz);
+  border-radius: 8px;
+  background: var(--luz);
+}
+
+.carta-arte div { min-height: 0; overflow: hidden; background: #0c1210; }
+.carta-arte video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.carta-ejercicios { display: grid; gap: 0.15em; margin: 0; padding: 0; list-style: none; }
+
+.carta-ejercicios button {
+  display: flex;
+  width: 100%;
+  min-height: 2.6em;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0 0.35em;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1em;
+  text-align: left;
+}
+
+.carta-ejercicios button:hover { background: rgb(255 255 255 / 8%); }
+.carta-nombre { flex: 1; font-weight: 600; line-height: 1.15; }
+.carta-ejercicios strong { color: var(--luz); font-family: 'Manrope', sans-serif; font-size: 1.08em; text-align: right; }
+.carta-ejercicios svg { width: 1.2em; height: 1.2em; flex: none; fill: rgb(255 255 255 / 60%); }
+
+.carta-letra {
+  display: grid;
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+  place-items: center;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--luz) 22%, transparent);
+  color: var(--luz);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+.carta-datos { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 0.4em; margin: 0; }
+.carta-datos div { padding: 0.45em 0.6em; border-radius: 8px; background: rgb(255 255 255 / 7%); }
+.carta-datos dt { color: #b4beb7; font-size: 0.8em; }
+.carta-datos dd { margin: 0; font-size: 1.02em; font-weight: 700; white-space: nowrap; }
+
+.carta-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 1em; color: #c3ccc6; font-size: 0.86em; }
+.carta-pie p { margin: 0; line-height: 1.3; }
+
+/* Lámina holográfica: arcoíris en diagonal que se corre con la inclinación, más fuerte donde apunta el dedo. */
+.carta-holo,
+.carta-brillo { position: absolute; inset: 0; pointer-events: none; }
+
+.carta-holo {
+  background: repeating-linear-gradient(112deg, #ff5f8f 0%, #ffd75f 6%, #7dff9c 12%, #5fd4ff 18%, #b47dff 24%, #ff5f8f 30%);
+  background-position: calc(var(--x) * 100%) calc(var(--y) * 100%);
+  background-size: 260% 260%;
+  mask-image: radial-gradient(circle at calc(var(--x) * 100%) calc(var(--y) * 100%), #000 5%, rgb(0 0 0 / 35%) 45%, transparent 80%);
+  mix-blend-mode: color-dodge;
+  opacity: 0.34;
+}
+
+.carta-brillo {
+  background: radial-gradient(circle at calc(var(--x) * 100%) calc(var(--y) * 100%), rgb(255 255 255 / 38%), transparent 42%);
+  mix-blend-mode: overlay;
+}
+
+/* ---------- Sección en el inicio ---------- */
+
+.desafio-seccion {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  margin-bottom: 34px;
+  overflow: hidden;
+  border: 1px solid #35482f;
+  border-radius: 18px;
+  background: radial-gradient(circle at 84% 50%, #2c5a30, transparent 46%), #0c1410;
+  scroll-margin-top: 84px;
+}
+
+.desafio-seccion-copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  padding: 34px clamp(20px, 4vw, 44px);
+}
+
+.desafio-seccion h2 {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(26px, 4vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.desafio-seccion p { max-width: 42ch; margin: 0; color: var(--soft); font-size: 15px; line-height: 1.5; }
+.desafio-seccion small { color: var(--accent); font-size: 13px; }
+
+.desafio-seccion-sobre { height: 260px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+.desafio-seccion-sobre canvas {
+  width: 190px;
+  margin-top: 34px;
+  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 60%));
+  transform: rotate(7deg);
+  transition: transform 350ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.desafio-seccion:hover .desafio-seccion-sobre canvas { transform: translateY(-14px) rotate(2deg) scale(1.03); }
+
+.auth-desafio { min-height: 44px; margin-top: 18px; }
+
+@media (max-width: 600px) {
+  .desafio-seccion { grid-template-columns: minmax(0, 1fr) 128px; }
+  .desafio-seccion-copy { padding: 24px 0 24px 20px; }
+  .desafio-seccion-copy .desafio-boton { min-width: 0; }
+  .desafio-seccion-sobre { height: 100%; }
+  .desafio-seccion-sobre canvas { width: 138px; margin: 24px 0 0 10px; }
+  .desafio-botones .desafio-boton { min-width: 0; padding: 0 18px; white-space: nowrap; }
+}
+
+@media (max-height: 700px) {
+  .desafio-pie { min-height: 130px; gap: 2px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .desafio-cabeza { min-height: 62px; padding-top: calc(8px + env(safe-area-inset-top)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desafio,
+  .desafio[open],
+  .carta,
+  .carta.carta-entra { animation: none; transition: none; }
+  .carta.tocada { transform: none; }
+  .desafio-seccion:hover .desafio-seccion-sobre canvas { transform: rotate(7deg); }
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { actualizarPerfil, cambiarPassword } from '../api.js';
+import { SIN_SERVIDOR, actualizarPerfil, cambiarPassword } from '../api.js';
 import { MAX_REPS_1RM, ZONAS_CARGA, aDiscos, brzycki, epley, formatoKg } from '../utils/fuerza.js';
 
 const CAMPOS = ['name', 'age', 'weight', 'goal'];
@@ -226,7 +226,7 @@ function Perfil({ usuario, goalLabels, onActualizado, onError }) {
         {/* key: si cambia el usuario (otro login), el formulario arranca de cero con sus datos. */}
         <div className="profile-stack">
           <FormularioPerfil key={usuario.id} usuario={usuario} goalLabels={goalLabels} onActualizado={onActualizado} onError={onError} />
-          <FormularioPassword key={`password-${usuario.id}`} onError={onError} />
+          {!SIN_SERVIDOR && <FormularioPassword key={`password-${usuario.id}`} onError={onError} />}
         </div>
         <Calculadora1RM pesoCorporal={usuario.weight} />
       </div>

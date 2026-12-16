@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  actualizarEjercicio, iniciarSesion, reemplazarEjercicio, obtenerMiRutina, obtenerUsuarioActual, registrar, sesion, terminarSesion,
+  SIN_SERVIDOR, actualizarEjercicio, iniciarSesion, reemplazarEjercicio, obtenerMiRutina, obtenerUsuarioActual, registrar,
+  sesion, terminarSesion,
 } from './api.js';
 import AdminEjercicios from './components/AdminEjercicios.jsx';
 import CambiarEjercicio from './components/CambiarEjercicio.jsx';
 import ElegirRutina from './components/ElegirRutina.jsx';
+import { SeccionDesafio } from './components/Desafio.jsx';
 import { FichaModal } from './components/FichaEjercicio.jsx';
 import TemporizadorDescanso, { prepararSonido } from './components/TemporizadorDescanso.jsx';
+import { fechaLocal } from './desafio/desafios.js';
 import { parseDescanso } from './utils/descanso.js';
 import GruposMusculares from './components/GruposMusculares.jsx';
 import Perfil from './components/Perfil.jsx';
@@ -71,11 +74,15 @@ function trimSeries(series) {
   return copia;
 }
 
+// Sin servidor no hay cuentas: se entra con tus datos, sin correo ni contraseña.
+const MODO_INICIAL = SIN_SERVIDOR ? 'register' : 'login';
+
 const warmupText = (lista) => lista.map((t) => (t.duracion ? `${t.nombre} (${t.duracion})` : t.nombre)).join(', ');
 
 // Secciones de la barra inferior (celular). Cada ícono es un trazo SVG simple.
 const MOBILE_SECTIONS = [
   { id: 'inicio', label: 'Inicio', icon: 'M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z' },
+  { id: 'desafio', label: 'Desafío', icon: 'M13 3 5 14h6l-1 7 8-11h-6z' },
   { id: 'mi-rutina', label: 'Mi rutina', icon: 'M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12' },
   { id: 'progreso', label: 'Progreso', icon: 'M4 19h16M6 15l4-4 3 3 5-6' },
   { id: 'grupos', label: 'Grupos', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
@@ -115,7 +122,8 @@ function BottomNav({ sections, active, onSelect }) {
   );
 }
 
-function App() {
+// registroDesafios: cartas abiertas y cumplidas. onAbrirDesafio(fecha): abre la carta de ese día. Ver Raiz.jsx.
+function App({ registroDesafios, onAbrirDesafio }) {
   const [user, setUser] = useState(null);
   // undefined = cargando, null = todavía no eligió, objeto = su rutina
   const [rutina, setRutina] = useState(undefined);
@@ -133,7 +141,7 @@ function App() {
   const [swappingId, setSwappingId] = useState(null);
   // Al abrir la app, si hay un token guardado lo validamos con el backend antes de mostrar nada.
   const [checkingSession, setCheckingSession] = useState(() => Boolean(sesion.token()));
-  const [authMode, setAuthMode] = useState('login');
+  const [authMode, setAuthMode] = useState(MODO_INICIAL);
   const [authError, setAuthError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedDayId, setSelectedDayId] = useState('');
@@ -164,7 +172,7 @@ function App() {
     setFieldDrafts({});
     setRequestedRows({});
     setRest(null);
-    setAuthMode('login');
+    setAuthMode(MODO_INICIAL);
     setAuthError('');
     setNotice('');
   }
@@ -235,15 +243,14 @@ function App() {
     setAuthError('');
     setIsSubmitting(true);
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get('email')).trim();
-    const password = String(formData.get('password'));
+    const email = String(formData.get('email') ?? '').trim();
+    const password = String(formData.get('password') ?? '');
 
     try {
       const { token, usuario } = authMode === 'register'
         ? await registrar({
           name: String(formData.get('name')).trim(),
-          email,
-          password,
+          ...(SIN_SERVIDOR ? {} : { email, password }),
           age: Number(formData.get('age')),
           weight: Number(formData.get('weight')),
           goal: String(formData.get('goal')),
@@ -415,26 +422,28 @@ function App() {
             <h1 id="auth-title">{authMode === 'register' ? 'Empezá por vos.' : 'Qué bueno verte.'}</h1>
             <p>Guardá tus rutinas, registrá tus cargas y celebrá cada avance.</p>
           </div>
-          <div className="auth-tabs" role="tablist" aria-label="Acceso a la cuenta">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMode === 'login'}
-              className={authMode === 'login' ? 'active' : ''}
-              onClick={() => { setAuthMode('login'); setAuthError(''); }}
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMode === 'register'}
-              className={authMode === 'register' ? 'active' : ''}
-              onClick={() => { setAuthMode('register'); setAuthError(''); }}
-            >
-              Crear cuenta
-            </button>
-          </div>
+          {!SIN_SERVIDOR && (
+            <div className="auth-tabs" role="tablist" aria-label="Acceso a la cuenta">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === 'login'}
+                className={authMode === 'login' ? 'active' : ''}
+                onClick={() => { setAuthMode('login'); setAuthError(''); }}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === 'register'}
+                className={authMode === 'register' ? 'active' : ''}
+                onClick={() => { setAuthMode('register'); setAuthError(''); }}
+              >
+                Crear cuenta
+              </button>
+            </div>
+          )}
           <form className="auth-form" onSubmit={handleAuthSubmit}>
             {authMode === 'register' && (
               <>
@@ -462,34 +471,43 @@ function App() {
                 </label>
               </>
             )}
-            <label>
-              Correo electrónico
-              <input name="email" type="email" autoComplete="email" placeholder="vos@correo.com" required />
-            </label>
-            <label>
-              Contraseña
-              <input
-                name="password"
-                type="password"
-                autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                placeholder={authMode === 'register' ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
-                minLength="8"
-                required
-              />
-            </label>
+            {!SIN_SERVIDOR && (
+              <>
+                <label>
+                  Correo electrónico
+                  <input name="email" type="email" autoComplete="email" placeholder="vos@correo.com" required />
+                </label>
+                <label>
+                  Contraseña
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                    placeholder={authMode === 'register' ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
+                    minLength="8"
+                    required
+                  />
+                </label>
+              </>
+            )}
             {authError && <p className="form-error" role="alert">{authError}</p>}
             <button className="primary-button auth-submit" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Un momento…' : authMode === 'register' ? 'Crear mi cuenta' : 'Entrar a mi cuenta'}
+              {isSubmitting ? 'Un momento…' : SIN_SERVIDOR ? 'Entrar' : authMode === 'register' ? 'Crear mi cuenta' : 'Entrar a mi cuenta'}
               <span aria-hidden="true">→</span>
             </button>
           </form>
           <p className="privacy-note">
-            Tu cuenta y tu rutina se guardan en el servidor: entrá desde cualquier dispositivo.
+            {SIN_SERVIDOR
+              ? 'Tus datos quedan guardados solo en este navegador. No hace falta crear una cuenta.'
+              : 'Tu cuenta y tu rutina se guardan en el servidor: entrá desde cualquier dispositivo.'}
           </p>
+          <button type="button" className="ghost-button auth-desafio" onClick={() => onAbrirDesafio(fechaLocal())} aria-haspopup="dialog">
+            Solo quiero el desafío de hoy
+          </button>
         </section>
         <aside className="auth-art">
           <div className="art-glow" />
-          <img src="/images/woman-training.jpg" alt="" />
+          <img src={`${import.meta.env.BASE_URL}images/woman-training.jpg`} alt="" />
           <div className="art-caption">
             <span className="art-label">UN DÍA A LA VEZ</span>
             <p>La constancia<br />se construye.</p>
@@ -509,6 +527,7 @@ function App() {
         </a>
         <nav className="navbar" aria-label="Navegación principal">
           <a href="#inicio">Inicio</a>
+          <a href="#desafio">Desafío</a>
           <a href="#mi-rutina">Mi rutina</a>
           <a href="#progreso">Progreso</a>
           <a href="#grupos">Grupos</a>
@@ -518,7 +537,7 @@ function App() {
         <div className="user-menu">
           <span className="user-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
           <a className="user-name" href="#perfil">{user.name}</a>
-          <button className="logout-button" type="button" onClick={handleLogout}>Salir</button>
+          {!SIN_SERVIDOR && <button className="logout-button" type="button" onClick={handleLogout}>Salir</button>}
         </div>
       </header>
       <BottomNav sections={sectionsFor(user)} active={activeSection} onSelect={setActiveSection} />
@@ -537,6 +556,8 @@ function App() {
         </section>
 
         {notice && <p className="storage-notice" role="status">{notice}</p>}
+
+        <SeccionDesafio registro={registroDesafios} onAbrir={onAbrirDesafio} />
 
         <section className="summary-grid" aria-label="Resumen de hoy">
           <article className="summary-card">

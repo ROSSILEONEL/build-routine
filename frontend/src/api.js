@@ -1,6 +1,10 @@
 // Funciones para hablar con el backend. En desarrollo, Vite redirige /api a http://localhost:3000
 // (ver vite.config.js), así el front y el back parecen estar en el mismo lugar.
 
+// La versión online (GitHub Pages) no tiene backend: se compila con "npm run build:online" y los mismos
+// pedidos los responde apiLocal.js, guardando todo en este navegador.
+export const SIN_SERVIDOR = import.meta.env.MODE === 'online';
+
 const SIN_CONEXION = 'No hay conexión con el servidor. ¿Está corriendo el backend?';
 const TOKEN_KEY = 'build-routine-token';
 
@@ -20,6 +24,11 @@ export const sesion = {
 
 // archivo (opcional): un File que se manda tal cual en el cuerpo, con su tipo (p. ej. video/webm), en lugar de JSON.
 async function pedir(ruta, { method = 'GET', body, archivo, signal } = {}) {
+  if (SIN_SERVIDOR) {
+    const { pedirLocal } = await import('./apiLocal.js');
+    return pedirLocal(ruta, { method, body, signal });
+  }
+
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (archivo) headers['Content-Type'] = archivo.type;
