@@ -1,39 +1,17 @@
-import { useEffect, useState } from 'react';
-import { obtenerEjercicios } from '../api.js';
+import { useState } from 'react';
+import { textoReps } from '../armar/armar.js';
 import { alternativas, GRUPOS_MUSCULARES, grupoDe } from '../utils/musculos.js';
+import { useFichas } from '../utils/useFichas.js';
 import Dialogo from './Dialogo.jsx';
-
-// El catálogo de fichas no cambia mientras usás la app: lo pedimos una vez.
-let catalogo = null;
-
-// El panel de admin la llama al cambiar el catálogo, para que la próxima vez se vuelva a pedir.
-export function olvidarCatalogo() {
-  catalogo = null;
-}
 
 // Pop-up para cambiar un ejercicio de la rutina por otro del catálogo
 // (la máquina está ocupada, molesta una lesión...). Propone primero los del mismo grupo muscular.
 // onElegir(codigo) devuelve una promesa: el pop-up espera la respuesta y muestra el error si falla.
 function CambiarEjercicio({ ejercicio, onElegir, onClose }) {
-  const [fichas, setFichas] = useState(catalogo);
-  const [errorCarga, setErrorCarga] = useState('');
+  const { fichas, error: errorCarga } = useFichas();
   const [grupo, setGrupo] = useState(null);
   const [guardando, setGuardando] = useState(null);
   const [errorGuardado, setErrorGuardado] = useState('');
-
-  useEffect(() => {
-    if (catalogo) return undefined;
-    const control = new AbortController();
-    obtenerEjercicios(control.signal)
-      .then((lista) => {
-        catalogo = lista;
-        setFichas(lista);
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError') setErrorCarga(error.message);
-      });
-    return () => control.abort();
-  }, []);
 
   const actual = fichas?.find((ficha) => ficha.codigo === ejercicio.ejercicioId) ?? null;
   const grupoActual = grupo ?? grupoDe(actual?.musculo) ?? GRUPOS_MUSCULARES[0].id;
@@ -55,7 +33,7 @@ function CambiarEjercicio({ ejercicio, onElegir, onClose }) {
   return (
     <Dialogo kicker="CAMBIAR EJERCICIO" titulo={ejercicio.nombre} onClose={onClose} className="swap-modal">
       <p className="swap-help">
-        Se mantiene el plan ({[ejercicio.series && `${ejercicio.series} series`, ejercicio.repeticiones && `${ejercicio.repeticiones} reps`].filter(Boolean).join(' · ') || 'series y reps'}).
+        Se mantiene el plan ({[ejercicio.series && `${ejercicio.series} series`, ejercicio.repeticiones && textoReps(ejercicio.repeticiones)].filter(Boolean).join(' · ') || 'series y reps'}).
         {perdeSeries && <strong> Las series que cargaste en este ejercicio se borran.</strong>}
       </p>
 

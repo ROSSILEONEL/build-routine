@@ -3,6 +3,7 @@ import { MAX_DIAS, MAX_SERIES } from '../models/Routine.js';
 import { ErrorHttp } from '../middlewares/errores.js';
 import { requiereAuth } from '../middlewares/auth.js';
 import { armarDias } from '../services/dias.js';
+import { armarDiasPropios } from '../services/rutinaPropia.js';
 
 function leerCodigos(body) {
   const { plantillas } = body;
@@ -63,7 +64,14 @@ export function rutinaRouter({ rutinas, plantillas, seguimientos, ejercicios }, 
 
   // PUT /api/rutina  { plantillas: ['hipertrofia-pectoral-avanzado', ...] }
   // Arma (o reemplaza) la rutina copiando esas plantillas, en ese orden.
+  // O bien { dias: [...] } con los ejercicios elegidos uno por uno (ver services/rutinaPropia.js).
   router.put('/', async (request, response) => {
+    if (request.body?.dias !== undefined) {
+      const [catalogo, actual] = await Promise.all([ejercicios.listar(), rutinas.buscarDeUsuario(request.usuarioId)]);
+      const propios = armarDiasPropios(request.body.dias, catalogo, actual, MAX_DIAS);
+      return response.json({ rutina: await rutinas.guardarDeUsuario(request.usuarioId, propios) });
+    }
+
     const codigos = leerCodigos(request.body ?? {});
     const elegidas = await Promise.all(codigos.map((codigo) => plantillas.buscar(codigo)));
     const faltan = codigos.filter((_codigo, i) => !elegidas[i]);

@@ -4,6 +4,7 @@ import Raiz from './Raiz.jsx';
 import '../style.css';
 import './desafio/desafio.css';
 import './constancia/constancia.css';
+import './armar/armar.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

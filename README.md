@@ -21,6 +21,12 @@ Arriba de todo: el mes actual, una grilla con los últimos 12 meses y un persona
 una sesión o cumplir el desafío. Los días del año lo hacen crecer (de huevito a T-Rex musculoso); los del mes le cambian
 el estado (dormido, despierto, con ritmo, en llamas). Los umbrales están en `frontend/src/constancia/constancia.js`.
 
+## Armar la rutina
+
+Día por día: elegís tren superior, tren inferior o full body, tocás un músculo en la grilla y agregás ejercicios con sus
+series, repeticiones y descanso. También se puede partir de una rutina hecha del catálogo. "Editar rutina" conserva los
+pesos que ya cargaste. Las zonas y los músculos están en `frontend/src/armar/armar.js`.
+
 ## Usarla en tu compu
 
 Necesitás Node.js y MongoDB corriendo (en Windows queda como servicio y arranca solo con la compu).

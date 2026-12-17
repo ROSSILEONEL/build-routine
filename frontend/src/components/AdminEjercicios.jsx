@@ -3,7 +3,7 @@ import {
   adminActualizarEjercicio, adminCrearEjercicio, adminListarEjercicios, adminQuitarVideo, adminSubirVideo,
 } from '../api.js';
 import { GRUPOS_MUSCULARES, grupoDe } from '../utils/musculos.js';
-import { olvidarCatalogo } from './CambiarEjercicio.jsx';
+import { olvidarCatalogo } from '../utils/useFichas.js';
 import { olvidarFicha } from './FichaEjercicio.jsx';
 
 // Panel de administración del catálogo de ejercicios: crear fichas, editarlas, subirles el video

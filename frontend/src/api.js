@@ -97,6 +97,12 @@ export function guardarMiRutina(codigos) {
   return pedir('/rutina', { method: 'PUT', body: { plantillas: codigos } });
 }
 
+// dias: [{ id?, nombre, ejercicios: [{ id?, ejercicio: 'codigo', series, repeticiones, descanso }] }] → { rutina }
+// Con el "id" de un ejercicio que ya estaba, conserva su check y sus pesos.
+export function guardarRutinaPropia(dias) {
+  return pedir('/rutina', { method: 'PUT', body: { dias } });
+}
+
 // cambios: { completado?, seriesHechas?: [{ pesoKg, reps }] } → { ejercicio }
 // Cambia un ejercicio de la rutina por otro del catálogo (codigo de la ficha) → { ejercicio }
 export function reemplazarEjercicio(id, codigo) {

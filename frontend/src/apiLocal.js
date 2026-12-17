@@ -3,6 +3,7 @@
 import catalogoEjercicios from '../../recursos/ejercicios.json';
 import catalogoRutinas from '../../recursos/rutinas.json';
 import { armarDias } from '../../backend/src/services/dias.js';
+import { armarDiasPropios } from '../../backend/src/services/rutinaPropia.js';
 import { resumir, resumirCalendario } from '../../backend/src/services/resumen.js';
 
 const CLAVE = 'build-routine-datos';
@@ -60,9 +61,10 @@ const RUTAS = [
 
   ['GET', /^\/rutina$/, () => ({ rutina: datos.rutina })],
   ['PUT', /^\/rutina$/, ({ body }) => {
-    const elegidas = body.plantillas.map((codigo) => plantillas.find((p) => p.codigo === codigo)
-      ?? fallar(400, `No existe esta rutina: ${codigo}`));
-    const dias = armarDias(elegidas);
+    const dias = body.dias
+      ? armarDiasPropios(body.dias, ejercicios, datos.rutina, MAX_DIAS)
+      : armarDias(body.plantillas.map((codigo) => plantillas.find((p) => p.codigo === codigo)
+        ?? fallar(400, `No existe esta rutina: ${codigo}`)));
     if (dias.length > MAX_DIAS) fallar(400, `Tu rutina quedaría con ${dias.length} días; el máximo es ${MAX_DIAS}`);
     guardar({
       rutina: { id: crypto.randomUUID(), dias: conIds(dias).map((dia) => ({ ...dia, ejercicios: conIds(dia.ejercicios) })) },

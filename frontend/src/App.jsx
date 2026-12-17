@@ -5,11 +5,12 @@ import {
 } from './api.js';
 import AdminEjercicios from './components/AdminEjercicios.jsx';
 import CambiarEjercicio from './components/CambiarEjercicio.jsx';
-import ElegirRutina from './components/ElegirRutina.jsx';
+import ArmarRutina from './components/ArmarRutina.jsx';
 import Constancia from './components/Constancia.jsx';
 import { SeccionDesafio } from './components/Desafio.jsx';
 import { FichaModal } from './components/FichaEjercicio.jsx';
 import TemporizadorDescanso, { prepararSonido } from './components/TemporizadorDescanso.jsx';
+import { textoReps } from './armar/armar.js';
 import { fechaLocal } from './desafio/desafios.js';
 import { parseDescanso } from './utils/descanso.js';
 import GruposMusculares from './components/GruposMusculares.jsx';
@@ -39,7 +40,7 @@ function withExercise(rutina, exerciseId, changes) {
 function exerciseDetail(ej) {
   return [
     ej.series && `${ej.series} series`,
-    ej.repeticiones && `${ej.repeticiones} reps`,
+    ej.repeticiones && textoReps(ej.repeticiones),
     ej.descanso && `${ej.descanso} descanso`,
   ].filter(Boolean).join(' · ');
 }
@@ -396,6 +397,8 @@ function App({ registroDesafios, onAbrirDesafio }) {
   function handleRoutineSaved(nueva) {
     setRutina(nueva);
     setEditingRoutine(false);
+    // El armado es más largo que la rutina: se vuelve al comienzo de la sección.
+    document.getElementById('mi-rutina')?.scrollIntoView();
     setSelectedDayId('');
     setFieldDrafts({});
     setRequestedRows({});
@@ -588,7 +591,7 @@ function App({ registroDesafios, onAbrirDesafio }) {
               <h2>Tu plan de entrenamiento</h2>
             </div>
             {rutina && !editingRoutine && (
-              <button className="ghost-button" type="button" onClick={() => setEditingRoutine(true)}>Cambiar rutina</button>
+              <button className="ghost-button" type="button" onClick={() => setEditingRoutine(true)}>Editar rutina</button>
             )}
           </div>
 
@@ -602,7 +605,8 @@ function App({ registroDesafios, onAbrirDesafio }) {
           )}
 
           {(rutina === null || editingRoutine) && (
-            <ElegirRutina
+            <ArmarRutina
+              rutina={rutina}
               goal={user.goal}
               onGuardada={handleRoutineSaved}
               onCancelar={rutina ? () => setEditingRoutine(false) : undefined}

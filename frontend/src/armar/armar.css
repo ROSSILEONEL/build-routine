@@ -1,0 +1,303 @@
+/* Armar la rutina a mano: día → zona → músculo → ejercicios. */
+
+.armar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.armar-modos { justify-self: start; }
+.armar-modos button { min-height: 40px; font-size: 13px; }
+
+.armar-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.armar-panel[hidden] { display: none; }
+.armar button { cursor: pointer; }
+.armar button:disabled { cursor: not-allowed; opacity: 0.4; }
+
+/* Al guardar se vuelve acá: que el título no quede abajo del encabezado fijo. */
+.routine-section { scroll-margin-top: 92px; }
+
+/* --- Días --- */
+
+.armar-dias {
+  display: flex;
+  gap: 8px;
+  margin: -5px;
+  padding: 5px;
+  overflow-x: auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.armar-dias button {
+  display: grid;
+  min-width: 124px;
+  max-width: 210px;
+  min-height: 54px;
+  flex: none;
+  align-content: center;
+  gap: 3px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.armar-dias small { color: var(--muted); font-size: 12px; }
+.armar-dias strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.armar-dias button[aria-pressed='true'] { border-color: var(--accent); background: #1d2718; }
+
+.armar-dias .armar-dias-sumar {
+  min-width: 84px;
+  border-style: dashed;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.armar-columnas { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr); align-items: start; gap: 18px; }
+.armar-elegir { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+/* --- Zona --- */
+
+.armar-zonas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.armar-zonas button {
+  display: grid;
+  min-height: 112px;
+  align-content: center;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-raised);
+  color: var(--text);
+  text-align: left;
+  transition: border-color 150ms ease;
+}
+
+.armar-zonas strong { font-family: 'Manrope', sans-serif; font-size: 18px; letter-spacing: -0.02em; }
+.armar-zonas small { color: var(--soft); font-size: 13px; line-height: 1.4; }
+.armar-zonas button:hover { border-color: #77984a; }
+.armar-zonas.elegida button { min-height: 44px; padding: 8px; text-align: center; }
+.armar-zonas.elegida strong { font-size: 14px; }
+.armar-zonas button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: #18200f; }
+
+/* --- Músculos --- */
+
+.armar-musculos { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; }
+
+.armar-musculos button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #111815;
+  color: var(--text);
+  transition: border-color 150ms ease;
+}
+
+.armar-musculos button:hover { border-color: #77984a; }
+.armar-musculos button[aria-pressed='true'] { border-color: var(--accent); background: #1d2718; }
+.armar-musculos strong { margin-top: 6px; font-size: 14px; }
+.armar-musculos small { color: var(--muted); font-size: 12px; }
+
+.figura { width: 100%; height: 84px; }
+.figura-base { fill: #35413b; }
+.figura-linea { fill: none; stroke: #35413b; stroke-linecap: round; }
+.figura-musculo { fill: var(--accent); }
+.figura-corte { fill: none; stroke: #111815; stroke-width: 1.6; }
+
+.armar-marca {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #18200f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* --- Ejercicios --- */
+
+.armar-lista-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.armar-lista-titulo h4 { margin: 0; font-size: 16px; outline: none; scroll-margin-top: 84px; }
+
+.armar-lista ul,
+.armar-dia ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.armar-lista li,
+.armar-dia li { padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-raised); }
+.armar-lista li.agregado { border-color: #5b7a3b; background: #1c2619; }
+
+.armar-fila { display: flex; align-items: center; gap: 10px; }
+.armar-fila-nombre { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.armar-fila-nombre strong { font-size: 14px; line-height: 1.3; }
+.armar-fila-nombre small { color: var(--muted); font-size: 12px; }
+
+.armar-agregar,
+.armar-quitar,
+.armar-tecnica {
+  min-height: 40px;
+  flex: none;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.armar-agregar { border-color: var(--accent); background: var(--accent); color: #18200f; }
+.armar-agregar:hover:not(:disabled) { background: #d0ff82; }
+.armar-tecnica { padding: 0 10px; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.armar-tecnica:hover { color: var(--accent); }
+.armar-quitar:hover { border-color: var(--danger); color: var(--danger); }
+
+/* --- Series, repeticiones y descanso --- */
+
+.armar-plan { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 12px; }
+.armar-contador { display: grid; gap: 5px; }
+.armar-contador-titulo { color: var(--muted); font-size: 12px; }
+
+.armar-contador > div {
+  display: flex;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #111614;
+}
+
+.armar-contador > div:focus-within { border-color: #77984a; }
+.armar-contador button { width: 34px; border: 0; background: transparent; color: var(--accent); font-size: 19px; line-height: 1; }
+.armar-contador button:hover:not(:disabled) { background: #222c27; }
+.armar-contador button:focus-visible { outline-offset: -2px; }
+
+.armar-contador output,
+.armar-contador input {
+  min-width: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.armar-contador output { display: grid; place-items: center; }
+.armar-contador input { width: auto; max-width: 118px; padding: 0 2px; outline: none; }
+
+.armar-contador select {
+  height: 40px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #111614;
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* --- El día --- */
+
+.armar-dia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.armar-dia-nombre { display: flex; align-items: flex-end; gap: 8px; }
+.armar-dia-nombre label { display: grid; min-width: 0; flex: 1; gap: 6px; color: var(--soft); font-size: 13px; }
+
+.armar-dia-nombre input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #121816;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.armar-vacio,
+.armar-total { margin: 0; color: var(--soft); font-size: 13px; line-height: 1.5; }
+.armar-orden { color: var(--accent); font-size: 14px; font-weight: 700; }
+.armar-mover { display: flex; }
+.armar-mover button { width: 34px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--soft); font-size: 15px; }
+.armar-mover button:hover:not(:disabled) { background: #2a3430; color: var(--text); }
+
+/* --- Guardar: siempre a mano mientras se arma --- */
+
+.armar-guardar {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 14px 14px;
+  background: var(--panel);
+}
+
+.armar-guardar p { flex: 1; margin: 0; color: var(--soft); font-size: 14px; line-height: 1.35; }
+.armar-guardar .form-error { color: var(--danger); }
+.armar-guardar button { min-height: 44px; font-size: 14px; }
+.armar-guardar .primary-button { padding: 0 20px; }
+
+@media (min-width: 901px) {
+  .armar-lista-titulo .ghost-button { display: none; }
+}
+
+@media (max-width: 900px) {
+  .armar-columnas { grid-template-columns: minmax(0, 1fr); }
+
+  /* Con un músculo abierto la grilla se guarda: "Ver músculos" la trae de vuelta. */
+  .armar-elegir.con-musculo :is(.armar-musculos, .armar-zonas) { display: none; }
+}
+
+@media (max-width: 760px) {
+  .armar-panel { padding: 14px; }
+  .armar-dias { scrollbar-width: none; }
+  /* Arriba de la barra de navegación del celular. */
+  .armar-guardar { bottom: calc(64px + env(safe-area-inset-bottom)); margin: 0 -14px -14px; padding: 10px 14px; }
+}
+
+@media (max-width: 560px) {
+  .armar-zonas:not(.elegida) { grid-template-columns: minmax(0, 1fr); }
+  .armar-zonas:not(.elegida) button { min-height: 76px; }
+  .armar-musculos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .armar-musculos button { padding: 8px 4px 10px; }
+  .figura { height: 68px; }
+  .armar-dia { padding: 12px; }
+  .armar-plan { gap: 10px 8px; }
+  /* Los tres controles entran en un renglón. */
+  .armar-contador button { width: 30px; }
+  .armar-plan > label { flex: 1 1 80px; }
+  .armar-plan select { width: 100%; }
+}
