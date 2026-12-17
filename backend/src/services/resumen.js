@@ -25,6 +25,14 @@ function maximo(valores) {
   return conValor.length ? Math.max(...conValor) : null;
 }
 
+// Para el calendario de constancia: cuándo fue cada sesión y cuántos ejercicios se hicieron.
+// El día lo decide el front con su hora local: una sesión de las 22 h en Argentina ya es "mañana" en UTC.
+export function resumirCalendario(sesiones) {
+  return {
+    sesiones: sesiones.map(({ fecha, checks }) => ({ fecha, completados: checks.filter((c) => c.completado).length })),
+  };
+}
+
 export function resumir(sesiones) {
   const progreso = new Map();
   let ejerciciosCompletados = 0;

@@ -15,6 +15,12 @@ push a `main` (`.github/workflows/deploy.yml`). Para verla en tu compu: `npm --p
 Un sobre por día con una carta: una serie o una superserie, la misma para todos. El mazo está en
 `frontend/src/desafio/desafios.js`; las cartas abiertas, las cumplidas y la racha se guardan en el navegador.
 
+## Constancia
+
+Arriba de todo: el mes actual, una grilla con los últimos 12 meses y un personaje. Cuenta como día entrenado terminar
+una sesión o cumplir el desafío. Los días del año lo hacen crecer (de huevito a T-Rex musculoso); los del mes le cambian
+el estado (dormido, despierto, con ritmo, en llamas). Los umbrales están en `frontend/src/constancia/constancia.js`.
+
 ## Usarla en tu compu
 
 Necesitás Node.js y MongoDB corriendo (en Windows queda como servicio y arranca solo con la compu).

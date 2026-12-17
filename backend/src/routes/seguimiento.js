@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ErrorHttp } from '../middlewares/errores.js';
 import { requiereAuth } from '../middlewares/auth.js';
-import { resumir } from '../services/resumen.js';
+import { resumir, resumirCalendario } from '../services/resumen.js';
 
 const PERIODOS = ['7', '30', '90'];
 const UN_DIA_MS = 24 * 60 * 60 * 1000;
@@ -20,6 +20,12 @@ export function seguimientoRouter(seguimientos, secreto) {
     const desde = new Date(Date.now() - Number(dias) * UN_DIA_MS);
     const sesiones = await seguimientos.listarDesde(request.usuarioId, desde);
     response.json({ dias: Number(dias), ...resumir(sesiones) });
+  });
+
+  // GET /api/seguimiento/calendario: todas las sesiones del último año (con un día de margen por la zona horaria).
+  router.get('/calendario', async (request, response) => {
+    const desde = new Date(Date.now() - 366 * UN_DIA_MS);
+    response.json(resumirCalendario(await seguimientos.listarDesde(request.usuarioId, desde)));
   });
 
   return router;

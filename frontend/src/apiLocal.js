@@ -3,7 +3,7 @@
 import catalogoEjercicios from '../../recursos/ejercicios.json';
 import catalogoRutinas from '../../recursos/rutinas.json';
 import { armarDias } from '../../backend/src/services/dias.js';
-import { resumir } from '../../backend/src/services/resumen.js';
+import { resumir, resumirCalendario } from '../../backend/src/services/resumen.js';
 
 const CLAVE = 'build-routine-datos';
 const MAX_DIAS = 7;
@@ -117,6 +117,11 @@ const RUTAS = [
     const dias = Number(query.get('dias') ?? 7);
     const desde = new Date(Date.now() - dias * UN_DIA_MS).toISOString();
     return { dias, ...resumir(datos.sesiones.filter((s) => s.fecha >= desde)) };
+  }],
+
+  ['GET', /^\/seguimiento\/calendario$/, () => {
+    const desde = new Date(Date.now() - 366 * UN_DIA_MS).toISOString();
+    return resumirCalendario(datos.sesiones.filter((s) => s.fecha >= desde));
   }],
 
   ['GET', /^\/plantillas$/, ({ query }) => plantillas.filter((p) => (

@@ -119,6 +119,11 @@ export function obtenerResumen(dias, signal) {
   return pedir(`/seguimiento/resumen?dias=${dias}`, { signal });
 }
 
+// → { sesiones: [{ fecha, completados }] } del último año
+export function obtenerCalendario(signal) {
+  return pedir('/seguimiento/calendario', { signal });
+}
+
 // --- Catálogo ---
 
 // filtros: { nivel, categoria, sexo } (todos opcionales)

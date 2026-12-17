@@ -6,6 +6,7 @@ import {
 import AdminEjercicios from './components/AdminEjercicios.jsx';
 import CambiarEjercicio from './components/CambiarEjercicio.jsx';
 import ElegirRutina from './components/ElegirRutina.jsx';
+import Constancia from './components/Constancia.jsx';
 import { SeccionDesafio } from './components/Desafio.jsx';
 import { FichaModal } from './components/FichaEjercicio.jsx';
 import TemporizadorDescanso, { prepararSonido } from './components/TemporizadorDescanso.jsx';
@@ -556,6 +557,12 @@ function App({ registroDesafios, onAbrirDesafio }) {
         </section>
 
         {notice && <p className="storage-notice" role="status">{notice}</p>}
+
+        <Constancia
+          version={progressVersion}
+          desafiosHechos={registroDesafios.hechas}
+          onError={(error) => error.status === 401 && handleApiError(error)}
+        />
 
         <SeccionDesafio registro={registroDesafios} onAbrir={onAbrirDesafio} />
 

@@ -1,0 +1,193 @@
+/* Constancia: personaje, mes actual y grilla del año (arriba de todo en el inicio). */
+
+.constancia {
+  --tono-0: #202926;
+  --tono-1: #34502a;
+  --tono-2: #5b8a37;
+  --tono-3: #8fc24b;
+  --tono-4: #c1f36b;
+  margin-bottom: 34px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  scroll-margin-top: 84px;
+}
+
+/* Reserva el lugar mientras carga, para que el resto de la página no salte. */
+.constancia[aria-busy='true'] { min-height: 720px; }
+.constancia > .storage-notice { margin: 20px; }
+
+.constancia h3 {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.constancia-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.constancia [data-tono='0'] { background: var(--tono-0); }
+.constancia [data-tono='1'] { background: var(--tono-1); }
+.constancia [data-tono='2'] { background: var(--tono-2); }
+.constancia [data-tono='3'] { background: var(--tono-3); }
+.constancia [data-tono='4'] { background: var(--tono-4); }
+
+.constancia-arriba {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(290px, 1fr);
+}
+
+/* --- Personaje --- */
+
+.constancia-nivel {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 24px clamp(18px, 3vw, 34px);
+  background: radial-gradient(circle at 26% 60%, #2b4424, transparent 52%), #111815;
+}
+
+.personaje { display: block; width: 100%; height: auto; overflow: visible; }
+.constancia-personaje { animation: personaje-aparece 520ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+
+.constancia-personaje .personaje-cuerpo,
+.constancia-personaje .personaje-fuego {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.constancia-personaje .personaje-cuerpo { animation: personaje-respira 2.6s ease-in-out infinite; }
+.constancia-personaje[data-estado='dormido'] .personaje-cuerpo { animation-duration: 4.6s; }
+.constancia-personaje .personaje-fuego { animation: personaje-arde 900ms ease-in-out infinite alternate; }
+.constancia-personaje .personaje-zetas { animation: personaje-zetas 4.6s ease-in-out infinite; }
+
+@keyframes personaje-aparece { from { opacity: 0; transform: scale(0.8); } }
+@keyframes personaje-respira { 50% { transform: scale(1.015, 0.975); } }
+@keyframes personaje-arde { from { transform: scale(1, 0.96); } to { transform: scale(0.97, 1.05) skewX(1.5deg); } }
+@keyframes personaje-zetas { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; transform: translateY(-5px); } }
+
+.constancia-nivel-copy small { color: var(--soft); font-size: 13px; }
+.constancia-nivel-copy h3 { margin: 4px 0 16px; font-size: clamp(26px, 3vw, 36px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
+.constancia-nivel-copy p { margin: 10px 0 0; color: var(--soft); font-size: 14px; line-height: 1.5; }
+.constancia-nivel-copy p strong { color: var(--text); }
+
+.constancia-barra { height: 8px; overflow: hidden; border-radius: 4px; background: #2a3430; }
+.constancia-barra span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 500ms ease; }
+
+.constancia-nivel-copy .constancia-estado { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.constancia-estado strong { display: inline-block; margin-right: 10px; }
+.constancia-estado-pasos { display: inline-flex; gap: 4px; }
+.constancia-estado-pasos i { width: 16px; height: 6px; border-radius: 3px; background: #34403b; }
+.constancia-estado-pasos i[data-listo] { background: #ff9b3d; }
+.constancia-estado-texto { display: block; margin-top: 4px; }
+
+/* --- Mes y año --- */
+
+.constancia-mes { padding: 24px clamp(18px, 2.4vw, 28px); border-left: 1px solid var(--line); }
+
+.constancia-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.constancia-titulo h3::first-letter { text-transform: uppercase; }
+.constancia-titulo h3 span { color: var(--muted); font-weight: 500; }
+.constancia-titulo p { margin: 0; color: var(--soft); font-size: 13px; }
+.constancia-titulo p strong { color: var(--accent); font-size: 16px; }
+
+.constancia-mes-semana,
+.constancia-mes-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.constancia-mes-semana { margin-bottom: 8px; color: var(--muted); font-size: 12px; text-align: center; }
+.constancia-mes-dias { margin: 0; padding: 0; list-style: none; }
+
+.constancia-mes-dias li {
+  display: grid;
+  height: 38px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.constancia-mes-dias li[data-tono='1'] { color: #fff; font-weight: 700; }
+.constancia-mes-dias li:is([data-tono='2'], [data-tono='3'], [data-tono='4']) { color: #0d1409; font-weight: 700; }
+.constancia-mes-dias li[data-tono='2'] { background: #79ab45; }
+.constancia-mes-dias li[data-futuro] { background: none; color: #7d8882; }
+.constancia-mes-dias li[aria-current] { outline: 2px solid var(--text); outline-offset: -2px; }
+
+.constancia-anio { padding: 22px clamp(18px, 3vw, 34px) 18px; border-top: 1px solid var(--line); }
+.constancia-grilla { display: flex; gap: 10px; }
+
+.constancia-grilla-dias {
+  display: grid;
+  flex: none;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  margin-top: 21px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.constancia-grilla-dias span:nth-child(1) { grid-row: 1; }
+.constancia-grilla-dias span:nth-child(2) { grid-row: 3; }
+.constancia-grilla-dias span:nth-child(3) { grid-row: 5; }
+
+.constancia-scroll { min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; border-radius: 4px; }
+.constancia-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.constancia-semanas { display: grid; grid-auto-columns: minmax(13px, 1fr); grid-auto-flow: column; gap: 3px; }
+.constancia-semana { display: grid; min-width: 0; align-content: start; gap: 3px; }
+.constancia-semana-mes { width: 0; height: 18px; color: var(--muted); font-size: 11px; line-height: 14px; white-space: nowrap; }
+.constancia-semana i { aspect-ratio: 1; border-radius: 3px; }
+.constancia-semana i[data-tono]:hover { outline: 2px solid var(--text); outline-offset: -1px; }
+
+.constancia-leyenda { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+.constancia-leyenda i { width: 12px; height: 12px; border-radius: 3px; }
+.constancia-leyenda i:first-of-type { margin-left: 4px; }
+.constancia-leyenda i:last-of-type { margin-right: 4px; }
+
+/* --- Evolución --- */
+
+.constancia-evolucion {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 16px clamp(18px, 3vw, 34px) 20px;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  text-align: center;
+}
+
+.constancia-evolucion li { position: relative; display: grid; align-content: start; justify-items: center; gap: 3px; }
+.constancia-evolucion .personaje { width: 76px; margin-bottom: 4px; }
+.constancia-evolucion li:not([data-listo]) .personaje { filter: brightness(0) invert(1); opacity: 0.16; }
+.constancia-evolucion strong { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.constancia-evolucion li:not([data-listo]) strong { color: var(--muted); }
+.constancia-evolucion small { color: var(--muted); font-size: 12px; }
+
+@media (max-width: 960px) {
+  .constancia-arriba { grid-template-columns: minmax(0, 1fr); }
+  .constancia-mes { border-top: 1px solid var(--line); border-left: 0; }
+}
+
+@media (max-width: 760px) {
+  .constancia-evolucion { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 18px; }
+}
+
+@media (max-width: 560px) {
+  .constancia-nivel { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .constancia-personaje { max-width: 230px; margin: 0 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .constancia-personaje,
+  .constancia-personaje * { animation: none !important; }
+}

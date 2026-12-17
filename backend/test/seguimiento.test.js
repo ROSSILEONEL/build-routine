@@ -157,6 +157,28 @@ describe('GET /api/seguimiento/resumen', () => {
   });
 });
 
+describe('GET /api/seguimiento/calendario', () => {
+  const calendario = (t) => conToken(request(app).get('/api/seguimiento/calendario'), t);
+
+  test('devuelve las sesiones del último año, solo las propias', async () => {
+    for (const ejercicio of [dia.ejercicios[0], dia.ejercicios[1]]) {
+      await patch(ejercicio.id, { completado: true }).expect(200);
+      await terminar(dia.id).expect(201);
+    }
+    repos.seguimientos._todas[0].fecha = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000);
+
+    const { body } = await calendario().expect(200);
+    assert.deepEqual(body, {
+      sesiones: [{ fecha: repos.seguimientos._todas[1].fecha.toISOString(), completados: 1 }],
+    });
+
+    const otro = await crearUsuario('beto@correo.com');
+    assert.deepEqual((await calendario(otro).expect(200)).body, { sesiones: [] });
+  });
+
+  test('exige sesión', () => request(app).get('/api/seguimiento/calendario').expect(401));
+});
+
 test('resumir une el mismo ejercicio entre rutinas distintas por su ficha', () => {
   const sesion = (fecha, nombre, pesoKg) => ({
     id: fecha, fecha: new Date(fecha), diaNombre: 'Día', checks: [{ ficha: 'press-banca', nombre, completado: true, pesoKg }],

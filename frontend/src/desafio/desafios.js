@@ -86,7 +86,7 @@ export function fechaLocal(fecha = new Date()) {
 
 // Número de día corrido. Se calcula en UTC para que los cambios de horario no salteen ni repitan días.
 // null si el texto no es una fecha que exista.
-function numeroDeDia(texto) {
+export function numeroDeDia(texto) {
   const partes = FORMATO.exec(texto ?? '');
   if (!partes) return null;
   const [anio, mes, dia] = partes.slice(1).map(Number);
@@ -95,7 +95,7 @@ function numeroDeDia(texto) {
   return Math.round(fecha.getTime() / UN_DIA_MS);
 }
 
-const aTexto = (numero) => new Date(numero * UN_DIA_MS).toISOString().slice(0, 10);
+export const aTexto = (numero) => new Date(numero * UN_DIA_MS).toISOString().slice(0, 10);
 
 // El link compartido trae la fecha de la carta: así tu amigo ve la misma aunque lo abra al otro día.
 // Una fecha inválida o futura no vale: se muestra la de hoy. (Se tolera un día por las zonas horarias.)
